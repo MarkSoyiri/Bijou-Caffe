@@ -1,4 +1,6 @@
 {
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --dangerously-allow-all-builds && pnpm --filter @bijou/shared build",
+  "buildCommand": "",
   "rewrites": [
     {
       "source": "/(.*)",
