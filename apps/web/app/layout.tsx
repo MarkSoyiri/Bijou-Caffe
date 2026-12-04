@@ -1,0 +1,62 @@
+import type { Metadata, Viewport } from "next";
+import { Bebas_Neue, Instrument_Serif, Sora } from "next/font/google";
+import "./globals.css";
+import { Providers } from "./providers";
+import { InitialLoader } from "@/components/ui/initial-loader";
+import { PwaInstall } from "@/components/pwa/pwa-install";
+
+const display = Bebas_Neue({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const accent = Instrument_Serif({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-accent",
+  display: "swap",
+  style: ["normal", "italic"],
+});
+
+const body = Sora({
+  subsets: ["latin"],
+  variable: "--font-body",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  title: {
+    default: "BIJOU | Premium Food, Delivered",
+    template: "%s | BIJOU",
+  },
+  description:
+    "BIJOU is a premium food brand in Kumasi, Ghana — serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",
+  openGraph: {
+    title: "BIJOU | Premium Food, Delivered",
+    description:
+      "Premium food, made with intention. Explore the BIJOU menu and order your favourites for delivery or pickup in Kumasi.",
+    type: "website",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#080808",
+  colorScheme: "dark light",
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${display.variable} ${accent.variable} ${body.variable}`}>
+      <body>
+        <InitialLoader />
+        <Providers>
+          {children}
+          <PwaInstall />
+        </Providers>
+      </body>
+    </html>
+  );
+}

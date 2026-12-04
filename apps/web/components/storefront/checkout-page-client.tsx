@@ -1,0 +1,635 @@
+﻿"use client";
+
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CreditCard, Loader2, MapPin, Receipt, ShoppingBag, Store, Tag, Truck } from "lucide-react";
+import { useCartStore, cartItemLineTotal } from "@/stores/cart-store";
+import { formatGhs } from "@/lib/format";
+import { apiFetch, ApiClientError } from "@/lib/api";
+import { usePricingQuote } from "@/lib/use-pricing-quote";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Reveal } from "./reveal";
+
+type Fulfilment = "DELIVERY" | "PICKUP";
+type Step = 1 | 2 | 3 | 4;
+
+const STEPS: { id: Step; label: string }[] = [
+  { id: 1, label: "Details" },
+  { id: 2, label: "Fulfilment" },
+  { id: 3, label: "Payment" },
+  { id: 4, label: "Review" },
+];
+
+export function CheckoutPageClient() {
+  const router = useRouter();
+  const items = useCartStore((s) => s.items);
+  const clearCart = useCartStore((s) => s.clear);
+  const localSubtotal = useMemo(() => items.reduce((sum, item) => sum + cartItemLineTotal(item), 0), [items]);
+  const { quote, byKey } = usePricingQuote(items);
+  const subtotal = quote?.subtotalPesewas ?? localSubtotal;
+  const discountTotal = quote?.discountTotalPesewas ?? 0;
+  const total = quote?.totalPesewas ?? localSubtotal;
+
+  const [step, setStep] = useState<Step>(1);
+  const [completed, setCompleted] = useState<Record<Step, boolean>>({ 1: false, 2: false, 3: false, 4: false });
+  const [fulfilment, setFulfilment] = useState<Fulfilment>("DELIVERY");
+  const [paymentMethod, setPaymentMethod] = useState<"PAYSTACK">("PAYSTACK");
+  const [showSummary, setShowSummary] = useState(false);
+  const [form, setForm] = useState({
+    fullName: "",
+    phone: "",
+    email: "",
+    address: "",
+    region: "Kumasi",
+    city: "",
+    area: "",
+    landmark: "",
+    instructions: "",
+    pickupTime: "",
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [promoCode, setPromoCode] = useState("");
+  const [appliedPromo, setAppliedPromo] = useState<{ code: string; name: string; discountPesewas: number; deliveryDiscountPesewas: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [applyingPromo, setApplyingPromo] = useState(false);
+
+  const deliveryFee = fulfilment === "DELIVERY" ? 0 : 0; // display only; server is authoritative
+  const promoDiscount = appliedPromo?.discountPesewas ?? 0;
+  const promoDeliveryDiscount = appliedPromo?.deliveryDiscountPesewas ?? 0;
+  const displayTotal = Math.max(0, total - promoDiscount);
+
+  async function applyPromo(codeOverride?: string) {
+    const code = String(codeOverride ?? promoCode).trim();
+    if (!code) { setPromoError("Enter a promo code"); return; }
+    setApplyingPromo(true); setPromoError(null);
+    try {
+      const data = await apiFetch<{ valid: boolean; promotion?: { name: string; code: string | null }; discountPesewas: number; deliveryDiscountPesewas: number; message: string }>("/promotions/validate", {
+        method: "POST",
+        body: JSON.stringify({
+          code,
+          items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, selectedOptionIds: i.selections.map((s) => s.optionId) })),
+          fulfilmentType: fulfilment,
+        }),
+      });
+      if (!data.valid) { setAppliedPromo(null); setPromoError(data.message || "Promo code is invalid"); return; }
+      setAppliedPromo({ code, name: data.promotion?.name || code, discountPesewas: data.discountPesewas, deliveryDiscountPesewas: data.deliveryDiscountPesewas });
+      setPromoError(null);
+    } catch (e: any) {
+      setAppliedPromo(null); setPromoError(e?.message || "Failed to validate promo code");
+    } finally { setApplyingPromo(false); }
+  }
+
+  function removePromo() { setAppliedPromo(null); setPromoCode(""); setPromoError(null); }
+
+  useEffect(() => {
+    // Revalidate applied promo when cart/fulfilment changes
+    if (!appliedPromo?.code) return;
+    void applyPromo(appliedPromo.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, fulfilment]);
+
+  useEffect(() => {
+    if (appliedPromo || promoCode.trim() || items.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await apiFetch<{ promotions: Array<{ id: string; isAutomatic: boolean }> }>("/promotions/active");
+        const auto = (data.promotions || []).filter((p) => p.isAutomatic);
+        for (const p of auto) {
+          const res = await apiFetch<{ valid: boolean; promotion?: { name: string; code: string | null }; discountPesewas: number; deliveryDiscountPesewas: number; message: string }>("/promotions/validate", {
+            method: "POST",
+            body: JSON.stringify({ promotionId: p.id, items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, selectedOptionIds: i.selections.map((s) => s.optionId) })), fulfilmentType: fulfilment }),
+          });
+          if (!cancelled && res.valid) {
+            setAppliedPromo({ code: res.promotion?.code || `AUTO-${p.id.slice(-6)}`, name: res.promotion?.name || "Promotion", discountPesewas: res.discountPesewas, deliveryDiscountPesewas: res.deliveryDiscountPesewas });
+            setPromoError(null);
+            break;
+          }
+        }
+      } catch { /* ignore */ }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, fulfilment, appliedPromo, promoCode]);
+
+  useEffect(() => {
+    apiFetch<{ user: { fullName: string; email: string; phone: string | null } }>("/auth/me")
+      .then((data) =>
+        setForm((current) => ({
+          ...current,
+          fullName: data.user.fullName || current.fullName,
+          email: data.user.email || current.email,
+          phone: data.user.phone || current.phone,
+        })),
+      )
+      .catch(() => null);
+  }, []);
+
+  function set<K extends keyof typeof form>(key: K, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+    setErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
+  function validateStep(target: Step): Record<string, string> {
+    const nextErrors: Record<string, string> = {};
+    if (target === 1) {
+      if (form.fullName.trim().length < 2) nextErrors.fullName = "Full name is required";
+      if (!/^[+0-9\s()-]{7,20}$/.test(form.phone.trim())) nextErrors.phone = "Valid phone number is required";
+      if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) nextErrors.email = "Valid email required";
+    }
+    if (target === 2) {
+      if (fulfilment === "DELIVERY" && form.address.trim().length < 5) nextErrors.address = "Delivery address is required";
+    }
+    if (target === 3) {
+      if (!paymentMethod) nextErrors.paymentMethod = "Please select a payment method";
+    }
+    return nextErrors;
+  }
+
+  function goNext() {
+    const nextErrors = validateStep(step);
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    setCompleted((prev) => ({ ...prev, [step]: true }));
+    setStep((s) => (Math.min(4, s + 1) as Step));
+    setSubmitError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goBack() {
+    setStep((s) => (Math.max(1, s - 1) as Step));
+    setSubmitError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function goTo(target: Step) {
+    if (target === step) return;
+    if (target < step || completed[target] || completed[(target - 1) as Step]) {
+      setStep(target);
+      setSubmitError(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  async function placeOrder() {
+    setSubmitError(null);
+    // Validate all previous steps
+    for (const s of [1, 2, 3] as Step[]) {
+      const errs = validateStep(s);
+      if (Object.keys(errs).length > 0) {
+        setErrors(errs);
+        setStep(s);
+        return;
+      }
+    }
+    if (items.length === 0) {
+      setSubmitError("Your bag is empty. Add something before placing an order.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload = {
+        customer: {
+          fullName: form.fullName.trim(),
+          phone: form.phone.trim(),
+          email: form.email.trim(),
+        },
+        fulfilmentType: fulfilment,
+        delivery:
+          fulfilment === "DELIVERY"
+            ? {
+                address: form.address.trim(),
+                region: "Kumasi",
+                city: "",
+                area: form.area.trim(),
+                landmark: "",
+                instructions: form.instructions.trim(),
+              }
+            : undefined,
+        pickup: fulfilment === "PICKUP" ? { pickupTime: form.pickupTime.trim() } : undefined,
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          selectedOptionIds: item.selections.map((s) => s.optionId),
+          specialInstructions: item.specialInstructions || "",
+        })),
+        promoCode: appliedPromo?.code || "",
+      };
+
+      const data = await apiFetch<{ order: { reference: string; payment: { reference: string } }; authorizationUrl: string | null }>(
+        "/orders/checkout",
+        { method: "POST", body: JSON.stringify(payload) },
+      );
+
+      clearCart();
+      if (data.authorizationUrl) {
+        window.location.href = data.authorizationUrl;
+        return;
+      }
+      router.push(`/checkout/verify?reference=${encodeURIComponent(data.order.payment.reference)}`);
+    } catch (err) {
+      setSubmitError(err instanceof ApiClientError ? err.message : "Unable to start checkout. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className={`container-bijou pb-16 sm:pt-10 ${step === 4 ? "pt-4" : "pt-6"}`}>
+      <Reveal>
+        <Link href="/cart" className={`inline-flex items-center gap-2 text-[12px] font-semibold text-espresso/60 transition hover:text-forest ${step === 4 ? "hidden sm:inline-flex" : ""}`}>
+          <ArrowLeft size={14} /> Back to your bag
+        </Link>
+        <div className="mt-4 flex flex-col gap-3 sm:mt-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className={`eyebrow ${step === 4 ? "hidden sm:inline-flex" : ""}`}>Checkout</p>
+            <h1 className={`display-xl mt-3 text-balance text-ink ${step === 4 ? "hidden sm:block" : ""}`}>
+              Complete <span className="italic-accent">your order.</span>
+            </h1>
+          </div>
+          <div className="hidden items-center gap-2 rounded-full border border-line bg-paper/60 px-4 py-2.5 sm:flex">
+            <ShoppingBag size={15} className="text-forest" />
+            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-espresso/60">
+              {items.reduce((sum, item) => sum + item.quantity, 0)} items
+            </span>
+          </div>
+        </div>
+      </Reveal>
+
+      <div className={`${step === 4 ? "mt-4" : "mt-6"} sm:mt-8`}>
+        <StepIndicator current={step} completed={completed} onGoTo={goTo} />
+      </div>
+
+      <div className={`mt-6 grid gap-6 lg:items-start ${step === 4 ? "lg:grid-cols-1 lg:max-w-3xl lg:mx-auto" : "lg:grid-cols-[1fr_360px]"}`}> 
+        <div className="space-y-4">
+          {step === 1 && (
+            <Reveal key="step1">
+              <section className="surface p-5 sm:p-7">
+                <StepHeader number={1} title="Your details" subtitle="We'll use this for order updates and delivery." />
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  <Input label="Full name" name="fullName" value={form.fullName} onChange={(event) => set("fullName", event.target.value)} error={errors.fullName} required autoComplete="name" />
+                  <Input label="Phone number" name="phone" value={form.phone} onChange={(event) => set("phone", event.target.value)} error={errors.phone} required autoComplete="tel" />
+                  <div className="md:col-span-2">
+                    <Input label="Email (optional)" name="email" type="email" value={form.email} onChange={(event) => set("email", event.target.value)} error={errors.email} autoComplete="email" />
+                  </div>
+                </div>
+                <StepActions onNext={goNext} nextLabel="Continue to fulfilment" />
+              </section>
+            </Reveal>
+          )}
+
+          {step === 2 && (
+            <Reveal key="step2">
+              <section className="surface p-5 sm:p-7">
+                <StepHeader number={2} title="Delivery or pickup" subtitle="Choose how you'd like to receive your order." />
+                <div className="mt-6 grid gap-2 sm:grid-cols-2">
+                  {(["DELIVERY", "PICKUP"] as Fulfilment[]).map((option) => {
+                    const active = fulfilment === option;
+                    return (
+                      <label
+                        key={option}
+                        className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-4 transition ${
+                          active ? "border-forest bg-leaf-pale/60" : "border-line bg-cream/25 hover:border-forest/20"
+                        }`}
+                      >
+                        <input type="radio" name="fulfilment" className="h-4 w-4 accent-[#1F3A2C]" checked={active} onChange={() => { setFulfilment(option); setErrors((p) => { const n={...p}; delete n.address; return n; }); }} />
+                        <span className={`flex h-9 w-9 items-center justify-center rounded-full ${active ? "bg-forest text-cream-light" : "bg-paper text-forest"}`}>
+                          {option === "DELIVERY" ? <Truck size={16} /> : <MapPin size={16} />}
+                        </span>
+                        <span>
+                          <span className="block text-sm font-semibold text-ink">{option === "DELIVERY" ? "Delivery" : "Pickup"}</span>
+                          <span className="block text-[11px] text-espresso/55">{option === "DELIVERY" ? "To your door" : "Collect from the counter"}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {fulfilment === "DELIVERY" && (
+                  <div className="mt-5 grid gap-4 md:grid-cols-2">
+                    <div className="md:col-span-2">
+                      <Input label="Delivery address" name="address" value={form.address} onChange={(event) => set("address", event.target.value)} error={errors.address} required autoComplete="street-address" />
+                    </div>
+                    <Input label="Region / City" name="region" value="Kumasi" readOnly className="bg-cream/60 text-espresso/70 cursor-not-allowed" />
+                    <Input label="Area / Neighbourhood" name="area" value={form.area} onChange={(event) => set("area", event.target.value)} />
+                  </div>
+                )}
+
+                {fulfilment === "PICKUP" && (
+                  <div className="mt-5">
+                    <Input label="Preferred pickup time (optional)" name="pickupTime" value={form.pickupTime} onChange={(event) => set("pickupTime", event.target.value)} placeholder="e.g. 2:30 PM" />
+                  </div>
+                )}
+
+                <div className="mt-4">
+                  <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/70" htmlFor="instructions">
+                    {fulfilment === "DELIVERY" ? "Delivery instructions (optional)" : "Notes (optional)"}
+                  </label>
+                  <textarea
+                    id="instructions"
+                    name="instructions"
+                    value={form.instructions}
+                    onChange={(event) => set("instructions", event.target.value)}
+                    rows={3}
+                    className="w-full rounded-2xl border border-line bg-paper px-4 py-3 text-sm text-ink outline-none transition placeholder:text-muted/60 focus:border-forest/40 focus:ring-4 focus:ring-leaf/20"
+                    placeholder={fulfilment === "DELIVERY" ? "Gate code, directions, or a note for the rider?" : "Anything we should know?"}
+                  />
+                </div>
+
+                <StepActions onBack={goBack} onNext={goNext} nextLabel="Continue to payment" />
+              </section>
+            </Reveal>
+          )}
+
+          {step === 3 && (
+            <Reveal key="step3">
+              <section className="surface p-5 sm:p-7">
+                <StepHeader number={3} title="Payment" subtitle="Secure payment via Paystack." />
+                <div className="mt-6">
+                  <label className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-4 transition ${paymentMethod === "PAYSTACK" ? "border-forest bg-leaf-pale/60" : "border-line bg-cream/25 hover:border-forest/20"}`}>
+                    <input type="radio" name="paymentMethod" className="h-4 w-4 accent-[#1F3A2C]" checked={paymentMethod === "PAYSTACK"} onChange={() => setPaymentMethod("PAYSTACK")} />
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-forest text-cream-light">
+                      <CreditCard size={16} />
+                    </span>
+                    <span className="text-sm font-semibold text-ink">Pay with Paystack</span>
+                  </label>
+                </div>
+                {errors.paymentMethod && <p className="mt-2 text-sm text-red-600">{errors.paymentMethod}</p>}
+                <StepActions onBack={goBack} onNext={goNext} nextLabel="Review order" />
+              </section>
+            </Reveal>
+          )}
+
+          {step === 4 && (
+            <Reveal key="step4">
+              <section className="surface p-5 sm:p-7">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-leaf-pale text-forest">
+                    <ShoppingBag size={16} />
+                  </span>
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/45">Final step</p>
+                    <h2 className="font-display text-xl text-ink sm:text-3xl">Review your order</h2>
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <div className="divide-y divide-line/70">
+                    {items.map((item) => {
+                      const q = byKey.get(item.key);
+                      const line = q?.lineTotalPesewas ?? cartItemLineTotal(item);
+                      const original = cartItemLineTotal(item);
+                      const discounted = line < original;
+                      return (
+                        <div key={item.key} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] leading-5 text-ink sm:text-[15px]">
+                              <span className="mr-2 inline-flex min-w-[1.75rem] items-center justify-center rounded-md bg-cream px-1.5 py-0.5 text-[11px] font-semibold text-espresso/70">
+                                {item.quantity}x
+                              </span>
+                              <span className="font-medium">{item.name}</span>
+                            </p>
+                            {item.selections.length > 0 && (
+                              <p className="mt-1 pl-[2.35rem] text-[12px] leading-4.5 text-espresso/50">
+                                {item.selections.map((s) => s.optionLabel).join(", ")}
+                              </p>
+                            )}
+                          </div>
+                          <div className="shrink-0 pt-0.5 text-right">
+                            {discounted && <p className="text-[11px] text-espresso/40 line-through">{formatGhs(original)}</p>}
+                            <p className="text-[14px] font-semibold text-ink sm:text-[15px]">{formatGhs(line)}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-5 rounded-[1.25rem] border border-line/70 bg-paper/40 px-4 py-4 sm:px-5">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">
+                      <Tag size={14} className="text-forest" />
+                      <span>Promo code</span>
+                    </div>
+                    <div className="mt-3 flex gap-2">
+                      <input value={promoCode} onChange={(e) => setPromoCode(e.target.value.toUpperCase())} placeholder="Enter code" className="h-11 w-full rounded-xl border border-line bg-paper px-3 text-sm text-ink outline-none focus:border-forest/40" />
+                      {appliedPromo ? (
+                        <Button type="button" variant="outline" onClick={removePromo} className="h-11 shrink-0">Remove</Button>
+                      ) : (
+                        <Button type="button" variant="outline" onClick={() => void applyPromo()} disabled={applyingPromo} className="h-11 shrink-0">{applyingPromo ? "..." : "Apply"}</Button>
+                      )}
+                    </div>
+                    {appliedPromo && <p className="mt-2 text-xs font-medium text-accent">{appliedPromo.name} applied.</p>}
+                    {promoError && <p className="mt-2 text-xs text-red-600">{promoError}</p>}
+                  </div>
+
+                  <div className="mt-4 rounded-[1.25rem] bg-cream/35 px-4 py-4 sm:px-5">
+                    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">
+                      <Receipt size={14} className="text-forest" />
+                      <span>Price breakdown</span>
+                    </div>
+                    <div className="mt-3 space-y-2 text-[13px] sm:text-sm">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-espresso/60">Original subtotal</span>
+                        <span className="font-medium text-ink">{formatGhs(subtotal)}</span>
+                      </div>
+                      {discountTotal > 0 && (
+                        <div className="flex items-center justify-between gap-4 text-accent">
+                          <span className="inline-flex items-center gap-1.5"><Tag size={13} /> Event discount</span>
+                          <span className="font-medium">-{formatGhs(discountTotal)}</span>
+                        </div>
+                      )}
+                      {promoDiscount > 0 && (
+                        <div className="flex items-center justify-between gap-4 text-accent">
+                          <span className="inline-flex items-center gap-1.5"><Tag size={13} /> Promotion discount</span>
+                          <span className="font-medium">-{formatGhs(promoDiscount)}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="inline-flex items-center gap-1.5 text-espresso/60">
+                          {fulfilment === "DELIVERY" ? <Truck size={13} /> : <Store size={13} />}
+                          {fulfilment === "DELIVERY" ? "Delivery" : "Pickup"}
+                        </span>
+                        <span className={`text-right ${fulfilment === "DELIVERY" ? "text-[12px] text-espresso/45" : "font-medium text-ink"}`}>
+                          {fulfilment === "DELIVERY" ? (promoDeliveryDiscount > 0 ? "Free with promotion" : "Calculated at checkout") : "Free"}
+                        </span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-4 border-t border-line/80 pt-3">
+                        <span className="font-display text-lg text-ink sm:text-xl">Total</span>
+                        <span className="font-display text-2xl font-semibold text-forest sm:text-[1.75rem]">{formatGhs(displayTotal)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {submitError && (
+                  <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                    {submitError}
+                  </div>
+                )}
+
+                <div className="mt-5 flex flex-col gap-2.5 sm:flex-row-reverse sm:items-center">
+                  <Button onClick={placeOrder} size="lg" disabled={items.length === 0 || submitting} className="h-12 w-full justify-center px-6 text-[14px] sm:h-12 sm:w-auto sm:min-w-[240px]">
+                    {submitting ? <><Loader2 size={16} className="animate-spin" /> Processing...</> : <>Place Order <ArrowRight size={16} /></>}
+                  </Button>
+                  <Button variant="outline" onClick={goBack} disabled={submitting} className="h-12 w-full justify-center sm:w-auto">
+                    <ArrowLeft size={15} /> Back
+                  </Button>
+                </div>
+                {items.length === 0 && (
+                  <p className="mt-3 text-sm text-espresso/60">
+                    Your bag is empty. <Link href="/menu" className="font-semibold text-forest underline">Add something first</Link>.
+                  </p>
+                )}
+              </section>
+            </Reveal>
+          )}
+
+          {submitError && step !== 4 && (
+            <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+              {submitError}
+            </div>
+          )}
+        </div>
+
+        <aside className={`lg:sticky lg:top-28 ${step === 4 ? "hidden" : ""}`}>
+          <div className="surface p-5 sm:p-6">
+            <button
+              type="button"
+              className="flex w-full items-center justify-between gap-3 text-left lg:cursor-default"
+              onClick={() => setShowSummary((v) => !v)}
+              aria-expanded={showSummary}
+            >
+              <div>
+                <p className="eyebrow">Order total</p>
+                <p className="mt-1 font-display text-2xl text-forest">{formatGhs(total)}</p>
+              </div>
+              <span className="flex items-center gap-2 text-[11px] font-semibold text-espresso/55 lg:hidden">
+                {showSummary ? "Hide" : "Details"}
+                <ChevronDown size={15} className={`transition-transform ${showSummary ? "rotate-180" : ""}`} />
+              </span>
+            </button>
+
+            <div className={`${showSummary ? "mt-4 block" : "hidden"} lg:mt-4 lg:block`}>
+              <div className="max-h-[260px] space-y-3 overflow-y-auto pr-1">
+                {items.length === 0 ? (
+                  <p className="rounded-2xl bg-cream/50 p-4 text-sm text-espresso/60">Nothing in your bag yet.</p>
+                ) : (
+                  items.map((item) => {
+                    const q = byKey.get(item.key);
+                    const line = q?.lineTotalPesewas ?? cartItemLineTotal(item);
+                    return (
+                      <div key={item.key} className="flex items-start justify-between gap-3 text-sm">
+                        <span className="min-w-0 text-espresso/70">
+                          <span className="font-semibold text-ink">{item.quantity}x</span> {item.name}
+                        </span>
+                        <span className="shrink-0 font-medium text-ink">{formatGhs(line)}</span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+
+              <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+                <div className="flex items-center justify-between"><span className="text-espresso/65">Subtotal</span><span className="font-medium text-ink">{formatGhs(subtotal)}</span></div>
+                {discountTotal > 0 && <div className="flex items-center justify-between text-accent"><span>Event discount</span><span>-{formatGhs(discountTotal)}</span></div>}
+                {promoDiscount > 0 && <div className="flex items-center justify-between text-accent"><span>Promotion</span><span>-{formatGhs(promoDiscount)}</span></div>}
+                <div className="flex items-center justify-between">
+                  <span className="text-espresso/65">Delivery</span>
+                  <span className="text-[12px] text-espresso/45">{fulfilment === "DELIVERY" ? (promoDeliveryDiscount > 0 ? "Free with promotion" : "Calculated at checkout") : "Pickup - free"}</span>
+                </div>
+                <div className="flex items-center justify-between border-t border-line/70 pt-2 font-semibold text-ink"><span>Total</span><span>{formatGhs(displayTotal)}</span></div>
+              </div>
+            </div>
+
+
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+function StepIndicator({ current, completed, onGoTo }: { current: Step; completed: Record<Step, boolean>; onGoTo: (s: Step) => void }) {
+  return (
+    <nav aria-label="Checkout progress">
+      <ol className="flex items-start">
+        {STEPS.map((s, idx) => {
+          const isCurrent = current === s.id;
+          const isDone = completed[s.id] && !isCurrent;
+          const canClick = isDone || isCurrent || completed[(s.id - 1) as Step] || s.id < current;
+          const isLast = idx === STEPS.length - 1;
+          return (
+            <li key={s.id} className={`flex min-w-0 items-start ${isLast ? "" : "flex-1"}`}>
+              <div className="flex min-w-0 flex-col items-center sm:flex-row sm:items-center sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => canClick && onGoTo(s.id)}
+                  disabled={!canClick}
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition sm:h-9 sm:w-9 ${
+                    isCurrent
+                      ? "border-forest bg-forest text-cream-light"
+                      : isDone
+                        ? "border-forest/20 bg-leaf-pale text-forest"
+                        : "border-line bg-paper text-espresso/40"
+                  } ${canClick ? "cursor-pointer" : "cursor-default"}`}
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={`Step ${s.id}: ${s.label}`}
+                >
+                  {isDone ? <Check size={14} strokeWidth={2.5} /> : s.id}
+                </button>
+                <span
+                  className={`mt-1.5 max-w-[4.5rem] text-center text-[9px] font-semibold uppercase leading-tight tracking-[0.08em] sm:mt-0 sm:max-w-none sm:text-left sm:text-[11px] sm:tracking-[0.14em] ${
+                    isCurrent ? "text-forest" : isDone ? "text-ink/75" : "text-espresso/40"
+                  }`}
+                >
+                  {s.label}
+                </span>
+              </div>
+              {!isLast && (
+                <div className="mt-4 flex-1 px-1 sm:mt-[1.125rem] sm:px-3" aria-hidden="true">
+                  <div className={`h-px w-full rounded-full ${isDone ? "bg-forest/35" : "bg-line"}`} />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+function StepHeader({ number, title, subtitle }: { number: number; title: string; subtitle: string }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-forest text-[11px] font-bold text-cream-light">{`0${number}`}</span>
+      <div>
+        <h2 className="font-display text-2xl text-ink sm:text-3xl">{title}</h2>
+        <p className="mt-1 text-[13px] leading-6 text-espresso/60">{subtitle}</p>
+      </div>
+    </div>
+  );
+}
+
+function StepActions({ onBack, onNext, nextLabel, nextDisabled }: { onBack?: () => void; onNext: () => void; nextLabel: string; nextDisabled?: boolean }) {
+  return (
+    <div className="mt-6 flex flex-col gap-3 sm:flex-row-reverse sm:items-center">
+      <Button onClick={onNext} size="lg" disabled={nextDisabled} className="w-full sm:w-auto sm:min-w-[200px]">
+        {nextLabel} <ArrowRight size={15} />
+      </Button>
+      {onBack && (
+        <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">
+          <ArrowLeft size={15} /> Back
+        </Button>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,25 @@
+{
+  "name": "bijou-caffe",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.5.3",
+  "scripts": {
+    "dev": "pnpm -r --parallel --filter @bijou/web --filter @bijou/api dev",
+    "dev:web": "pnpm --filter @bijou/web dev",
+    "dev:api": "pnpm --filter @bijou/api dev",
+    "build": "pnpm --filter @bijou/shared build && pnpm --filter @bijou/api build && pnpm --filter @bijou/web build",
+    "build:web": "pnpm --filter @bijou/shared build && pnpm --filter @bijou/web build",
+    "build:api": "pnpm --filter @bijou/shared build && pnpm --filter @bijou/api build",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm --filter @bijou/shared build && pnpm -r --if-present typecheck",
+    "test": "pnpm --filter @bijou/shared build && pnpm -r --if-present test",
+    "test:api": "pnpm --filter @bijou/shared build && pnpm --filter @bijou/api test",
+    "format": "pnpm -r --if-present format",
+    "seed:admin": "pnpm --filter @bijou/api seed:admin",
+    "seed:rider": "pnpm --filter @bijou/api seed:rider",
+    "seed:menu": "pnpm --filter @bijou/api seed:menu"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

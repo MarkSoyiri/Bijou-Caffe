@@ -1,0 +1,192 @@
+﻿"use client";
+
+import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/api";
+import { useToast } from "@/components/ui/toast";
+
+const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v)); }
+
+export default function AdminSettingsPage() {
+  const { push } = useToast();
+  const [settings, setSettings] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ settings: any }>("/admin/settings")
+      .then((d) => setSettings(d.settings))
+      .catch((e: any) => push(e?.message || "Failed to load settings", "error"))
+      .finally(() => setLoading(false));
+  }, [push]);
+
+  async function save() {
+    setSaving(true);
+    try {
+      const payload: any = {};
+      for (const k of ["cafeInfo","contact","openingHours","delivery","operations","preparation","notifications","announcements","dispatch","reservations"]) {
+        if (settings?.[k] !== undefined) payload[k] = settings[k];
+      }
+      if (payload.contact) {
+        payload.contact = {
+          ...payload.contact,
+          email: payload.contact.email?.trim() || null,
+          phone: payload.contact.phone?.trim() || null,
+          address: payload.contact.address?.trim() || null,
+        };
+      }
+      if (payload.cafeInfo) {
+        payload.cafeInfo = { ...payload.cafeInfo, description: payload.cafeInfo.description?.trim() || null };
+      }
+      if (payload.operations) {
+        payload.operations = { ...payload.operations, closureMessage: payload.operations.closureMessage?.trim() || null };
+      }
+      if (payload.announcements) {
+        payload.announcements = { ...payload.announcements, message: payload.announcements.message?.trim() || null };
+      }
+      const data = await apiFetch<{ settings: any }>("/admin/settings", { method: "PATCH", body: JSON.stringify(payload) });
+      setSettings(data.settings);
+      push("Settings saved", "success");
+    } catch (e: any) { push(e?.message || "Failed to save settings", "error"); }
+    finally { setSaving(false); }
+  }
+
+  if (loading) return <div className="p-8 text-sm text-brand-black/75">Loading settings...</div>;
+  if (!settings) return <div className="p-8 text-sm text-brand-black/75">No settings found.</div>;
+
+  const set = (path: string[], value: any) => {
+    setSettings((prev: any) => {
+      const next = clone(prev);
+      let cur = next;
+      for (let i = 0; i < path.length - 1; i++) {
+        cur[path[i]] = cur[path[i]] ?? {};
+        cur = cur[path[i]];
+      }
+      cur[path[path.length - 1]] = value;
+      return next;
+    });
+  };
+
+  const ops = settings.operations || {};
+  const prep = settings.preparation || {};
+  const notif = settings.notifications || {};
+  const ann = settings.announcements || {};
+  const cafe = settings.cafeInfo || {};
+  const contact = settings.contact || {};
+  const delivery = settings.delivery || {};
+  const dispatch = settings.dispatch || {};
+  const reservations = settings.reservations || {};
+  const hours: any[] = Array.isArray(settings.openingHours) ? settings.openingHours : [];
+  const updateHour = (idx: number, key: string, value: any) => {
+    const next = hours.map((h, i) => i === idx ? { ...h, [key]: value } : h);
+    set(["openingHours"], next);
+  };
+  const addHour = () => set(["openingHours"], [...hours, { day: "Monday", open: "09:00", close: "21:00", closed: false }]);
+  const removeHour = (idx: number) => set(["openingHours"], hours.filter((_, i) => i !== idx));
+
+  return (
+    <div className="p-6 sm:p-8 max-w-5xl">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-black/80">Admin</p>
+          <h1 className="mt-2 font-display text-4xl text-brand-black">Settings</h1>
+          <p className="mt-2 text-sm text-brand-black/75">Manage business information, operations, delivery, and dispatch configuration.</p>
+        </div>
+        <button onClick={save} disabled={saving} className="rounded-xl bg-brand-black px-5 py-3 text-sm font-semibold text-white hover:bg-accent disabled:opacity-50">{saving ? "Saving..." : "Save Settings"}</button>
+      </div>
+
+      <div className="mt-8 space-y-6">
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Cafe Information</h2>
+          <label className="block text-sm">Name<input value={cafe.name || ""} onChange={(e)=>set(["cafeInfo","name"], e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          <label className="block text-sm">Description<textarea value={cafe.description || ""} onChange={(e)=>set(["cafeInfo","description"], e.target.value || null)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" rows={3} /></label>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Contact</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">Email<input type="email" value={contact.email ?? ""} onChange={(e)=>set(["contact","email"], e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Phone<input type="tel" inputMode="tel" value={contact.phone ?? ""} onChange={(e)=>set(["contact","phone"], e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          </div>
+          <label className="block text-sm">Address<input value={contact.address || ""} onChange={(e)=>set(["contact","address"], e.target.value || null)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Opening Hours</h2><button type="button" onClick={addHour} className="rounded-lg border border-black/10 px-3 py-1.5 text-xs font-semibold">Add day</button></div>
+          <div className="space-y-3">
+            {hours.map((h, idx) => (
+              <div key={idx} className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto_auto] items-end rounded-xl border border-black/5 p-3">
+                <label className="text-xs">Day<select value={h.day} onChange={(e)=>updateHour(idx,"day",e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-2 py-2 text-sm">{DAYS.map(d=><option key={d} value={d}>{d}</option>)}</select></label>
+                <label className="text-xs">Open<input type="time" value={h.open || "09:00"} onChange={(e)=>updateHour(idx,"open",e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-2 py-2 text-sm" /></label>
+                <label className="text-xs">Close<input type="time" value={h.close || "21:00"} onChange={(e)=>updateHour(idx,"close",e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-2 py-2 text-sm" /></label>
+                <label className="flex items-center gap-2 text-xs pb-2"><input type="checkbox" checked={!!h.closed} onChange={(e)=>updateHour(idx,"closed",e.target.checked)} /> Closed</label>
+                <button type="button" onClick={()=>removeHour(idx)} className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-600">Remove</button>
+              </div>
+            ))}
+            {hours.length === 0 && <p className="text-sm text-brand-black/80">No opening hours configured.</p>}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Operations</h2>
+          {[
+            ["acceptingOrders","Accepting Orders"],
+            ["pickupEnabled","Pickup Enabled"],
+            ["deliveryEnabled","Delivery Enabled"],
+            ["temporaryClosure","Temporary Closure"],
+          ].map(([k,label]) => (
+            <label key={k} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!ops[k]} onChange={(e)=>set(["operations",k], e.target.checked)} /> {label}</label>
+          ))}
+          <label className="block text-sm">Closure message<input value={ops.closureMessage || ""} onChange={(e)=>set(["operations","closureMessage"], e.target.value || null)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Delivery</h2>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!delivery.enabled} onChange={(e)=>set(["delivery","enabled"], e.target.checked)} /> Delivery enabled</label>
+          <label className="block text-sm">Base delivery fee (pesewas)<input type="number" min={0} value={delivery.baseFeePesewas ?? 0} onChange={(e)=>set(["delivery","baseFeePesewas"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          <label className="block text-sm">Service areas (comma-separated)<input value={(delivery.serviceAreas || []).join(", ")} onChange={(e)=>set(["delivery","serviceAreas"], e.target.value.split(",").map((s:string)=>s.trim()).filter(Boolean))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Preparation Targets</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">Target minutes<input type="number" min={1} value={prep.targetMinutes ?? 20} onChange={(e)=>set(["preparation","targetMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Delayed threshold minutes<input type="number" min={1} value={prep.delayedThresholdMinutes ?? 30} onChange={(e)=>set(["preparation","delayedThresholdMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Dispatch</h2>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!dispatch.autoAssignEnabled} onChange={(e)=>set(["dispatch","autoAssignEnabled"], e.target.checked)} /> Auto-assign deliveries</label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">Offer expiry (seconds)<input type="number" min={15} value={dispatch.offerExpirySeconds ?? 120} onChange={(e)=>set(["dispatch","offerExpirySeconds"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max active deliveries per rider<input type="number" min={1} value={dispatch.maxActiveDeliveriesPerRider ?? 1} onChange={(e)=>set(["dispatch","maxActiveDeliveriesPerRider"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Reservations</h2>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!reservations.enabled} onChange={(e)=>set(["reservations","enabled"], e.target.checked)} /> Reservations enabled</label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">Max party size<input type="number" min={1} value={reservations.maxPartySize ?? 12} onChange={(e)=>set(["reservations","maxPartySize"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Default duration (minutes)<input type="number" min={15} value={reservations.defaultDurationMinutes ?? 90} onChange={(e)=>set(["reservations","defaultDurationMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Min lead time (minutes)<input type="number" min={0} value={reservations.minLeadMinutes ?? 60} onChange={(e)=>set(["reservations","minLeadMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max advance days<input type="number" min={1} value={reservations.maxAdvanceDays ?? 60} onChange={(e)=>set(["reservations","maxAdvanceDays"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Daily capacity (guests)<input type="number" min={1} value={reservations.dailyCapacity ?? 40} onChange={(e)=>set(["reservations","dailyCapacity"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Slot interval (minutes)<input type="number" min={5} value={reservations.slotIntervalMinutes ?? 30} onChange={(e)=>set(["reservations","slotIntervalMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <h2 className="font-semibold">Notifications & Announcements</h2>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!notif.newOrderSoundEnabled} onChange={(e)=>set(["notifications","newOrderSoundEnabled"], e.target.checked)} /> New order sound enabled</label>
+          <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!ann.enabled} onChange={(e)=>set(["announcements","enabled"], e.target.checked)} /> Announcement enabled</label>
+          <label className="block text-sm">Announcement message<input value={ann.message || ""} onChange={(e)=>set(["announcements","message"], e.target.value || null)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+        </section>
+
+        <button onClick={save} disabled={saving} className="rounded-xl bg-brand-black px-5 py-3 text-sm font-semibold text-white hover:bg-accent disabled:opacity-50">{saving ? "Saving..." : "Save Settings"}</button>
+      </div>
+    </div>
+  );
+}
