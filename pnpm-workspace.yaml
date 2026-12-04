@@ -1,4 +1,4 @@
-packages:
+﻿packages:
   - "apps/*"
   - "packages/*"
 
@@ -8,7 +8,3 @@ onlyBuiltDependencies:
   - mongodb-memory-server
   - sharp
   - unrs-resolver
-allowBuilds:
-  argon2: set this to true or false
-  esbuild: set this to true or false
-  mongodb-memory-server: set this to true or false

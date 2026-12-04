@@ -21,12 +21,5 @@
   },
   "devDependencies": {
     "typescript": "^5.8.3"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "argon2",
-      "esbuild",
-      "mongodb-memory-server"
-    ]
   }
 }
