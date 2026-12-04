@@ -129,8 +129,8 @@ export function ContactPageClient() {
       setSubmitMessage(res.message || "Your message has been received.");
       setForm(initialForm);
       push("Message received", "success");
-    } catch (err: any) {
-      const msg = err?.message || "Unable to send your message right now. Please try again.";
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unable to send your message right now. Please try again.";
       setSubmitMessage(msg);
       push(msg, "error");
     } finally {

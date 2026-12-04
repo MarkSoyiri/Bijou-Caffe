@@ -105,8 +105,12 @@ export function TrackingPageClient({ reference }: { reference: string }) {
 
   const statusLabel = STATUS_LABELS[tracking.orderStatus] ?? tracking.orderStatus;
   const isPickup = tracking.fulfilmentType === "PICKUP";
-  const rider = (tracking as any).rider;
-  const dt = (tracking as any).deliveryTracking;
+  const trackingExt = tracking as PublicOrderTracking & {
+    rider?: { fullName?: string; profilePhoto?: string; phone?: string; currentLocation?: { updatedAt?: string } };
+    deliveryTracking?: { status?: string };
+  };
+  const rider = trackingExt.rider;
+  const dt = trackingExt.deliveryTracking;
 
   return (
     <div className="container-bijou pb-16 pt-8 sm:pt-12">

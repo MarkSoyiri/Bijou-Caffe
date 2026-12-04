@@ -78,8 +78,8 @@ export function CheckoutPageClient() {
       if (!data.valid) { setAppliedPromo(null); setPromoError(data.message || "Promo code is invalid"); return; }
       setAppliedPromo({ code, name: data.promotion?.name || code, discountPesewas: data.discountPesewas, deliveryDiscountPesewas: data.deliveryDiscountPesewas });
       setPromoError(null);
-    } catch (e: any) {
-      setAppliedPromo(null); setPromoError(e?.message || "Failed to validate promo code");
+    } catch (e: unknown) {
+      setAppliedPromo(null); setPromoError(e instanceof Error ? e.message : "Failed to validate promo code");
     } finally { setApplyingPromo(false); }
   }
 

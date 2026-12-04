@@ -96,7 +96,7 @@ export function PromoPopup() {
     if (!pathname) return;
     if (pathname.startsWith("/admin") || pathname.startsWith("/rider")) return;
     let cancelled = false;
-    let innerTimer: any;
+    let innerTimer: ReturnType<typeof window.setTimeout> | undefined;
     const timer = window.setTimeout(async () => {
       try {
         const data = await apiFetch<{ events: PromoEvent[] }>(`/events/popups?path=${encodeURIComponent(pathname)}`);

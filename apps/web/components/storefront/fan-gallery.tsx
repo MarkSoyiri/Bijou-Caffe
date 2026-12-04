@@ -71,7 +71,7 @@ export function FanGallery({
   const innerRef = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, {
     once,
-    margin: `0px 0px -${Math.max(0, 100 - viewportStart)}% 0px` as any,
+    margin: `0px 0px -${Math.max(0, 100 - viewportStart)}% 0px` as unknown as NonNullable<Parameters<typeof useInView>[1]>["margin"],
   });
   const [hovered, setHovered] = useState<number | null>(null);
   const [scale, setScale] = useState(1);

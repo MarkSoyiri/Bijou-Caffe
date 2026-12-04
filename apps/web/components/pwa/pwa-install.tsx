@@ -15,7 +15,8 @@ export function PwaInstall() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as any).standalone;
+    const nav = navigator as Navigator & { standalone?: boolean };
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
     if (isStandalone) setInstalled(true);
 
     if ("serviceWorker" in navigator) {
