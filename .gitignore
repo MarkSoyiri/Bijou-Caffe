@@ -35,3 +35,6 @@ Thumbs.db
 .vercel
 
 .vercel/
+
+# Backend has its own repo
+apps/api/
