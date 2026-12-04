@@ -32,3 +32,6 @@ Thumbs.db
 # Local preview/scratch
 .preview/
 .opencode/
+.vercel
+
+.vercel/
