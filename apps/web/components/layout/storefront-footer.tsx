@@ -59,9 +59,9 @@ export function StorefrontFooter() {
               <a href="https://www.instagram.com/bijoucaffe?utm_source=ig_web_button_share_sheet&fqnt=ZDNlZDc0MzIxNw==" target="_blank" rel="noreferrer" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-accent hover:text-accent" aria-label="Instagram">
                 <Instagram size={16} />
               </a>
-              <Link href="/contact" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-accent hover:text-accent" aria-label="Contact">
+              <a href="tel:0530542266" className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-white/70 transition hover:border-accent hover:text-accent" aria-label="Call BIJOU">
                 <Phone size={16} />
-              </Link>
+              </a>
             </div>
           </div>
 
