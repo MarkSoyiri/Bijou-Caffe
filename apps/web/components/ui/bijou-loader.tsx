@@ -26,7 +26,7 @@ export function BijouLoader({ variant = "overlay", exiting = false, className = 
     >
       <div className="bijou-loader-logo">
         <Image
-          src="/media/bjlogowhite.png"
+          src="https://res.cloudinary.com/cubiglnr/image/upload/v1796437964/bijou-caffe/site-media/bjlogowhite.png"
           alt="BIJOU Caffe"
           width={400}
           height={400}

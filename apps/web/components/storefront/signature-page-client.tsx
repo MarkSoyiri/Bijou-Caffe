@@ -27,7 +27,7 @@ const FALLBACK_EXPERIENCES: GalleryExperience[] = [
     title: "Signature Dining",
     description: "Standout plates, crafted with care and presented with the character of Bijou Caffe.",
     detailedDescription: null,
-    mainImage: "/media/signature_poster.jpg",
+    mainImage: "https://res.cloudinary.com/cubiglnr/image/upload/v1796437994/bijou-caffe/site-media/signature-poster.jpg",
     galleryImages: [],
     videoUrl: null,
     displayOrder: 0,
@@ -48,7 +48,7 @@ const FALLBACK_EXPERIENCES: GalleryExperience[] = [
     title: "Taco Tuesday",
     description: "Make Tuesdays more exciting with delicious tacos, great flavours and good company at Bijou Caffe.",
     detailedDescription: null,
-    mainImage: "/media/tacotuesday_promo.jpg",
+    mainImage: "https://res.cloudinary.com/cubiglnr/image/upload/v1796437996/bijou-caffe/site-media/tacotuesday-promo.jpg",
     galleryImages: [],
     videoUrl: null,
     displayOrder: 1,
@@ -69,7 +69,7 @@ const FALLBACK_EXPERIENCES: GalleryExperience[] = [
     title: "Game Night Friday",
     description: "Good food, great company and exciting games. Bring your friends and make it a night to remember at Bijou Caffe.",
     detailedDescription: null,
-    mainImage: "/media/gamenight.jpg",
+    mainImage: "https://res.cloudinary.com/cubiglnr/image/upload/v1796437978/bijou-caffe/site-media/gamenight.jpg",
     galleryImages: [],
     videoUrl: null,
     displayOrder: 2,
@@ -169,7 +169,7 @@ export function SignaturePageClient() {
   const activeExp = experiences[safeActive];
 
   const galleryItems: FanGalleryItem[] = useMemo(
-    () => experiences.map((e) => ({ src: e.mainImage || "/media/signature_poster.jpg", alt: e.title, title: e.title })),
+    () => experiences.map((e) => ({ src: e.mainImage || "https://res.cloudinary.com/cubiglnr/image/upload/v1796437994/bijou-caffe/site-media/signature-poster.jpg", alt: e.title, title: e.title })),
     [experiences]
   );
 
@@ -206,8 +206,8 @@ export function SignaturePageClient() {
       {/* HERO */}
       <section className="relative min-h-[88vh] overflow-hidden">
         <div className="absolute inset-0">
-          <video autoPlay muted loop playsInline preload="metadata" poster={signatureProducts[0]?.images?.[0] || "/media/signature_poster.jpg"} className="absolute inset-0 h-full w-full object-cover">
-            <source src="/media/signature-hero.mp4" type="video/mp4" />
+          <video autoPlay muted loop playsInline preload="metadata" poster={signatureProducts[0]?.images?.[0] || "https://res.cloudinary.com/cubiglnr/image/upload/v1796437994/bijou-caffe/site-media/signature-poster.jpg"} className="absolute inset-0 h-full w-full object-cover">
+            <source src="https://res.cloudinary.com/cubiglnr/video/upload/v1796437991/bijou-caffe/site-media/signature-hero.mp4" type="video/mp4" />
           </video>
           <div className="absolute inset-0 bg-black/45" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-black/20 to-black/40" />
@@ -307,10 +307,10 @@ export function SignaturePageClient() {
                             playsInline
                             controls
                             preload="metadata"
-                            poster={activeExp?.mainImage || "/media/gamenight.jpg"}
+                            poster={activeExp?.mainImage || "https://res.cloudinary.com/cubiglnr/image/upload/v1796437978/bijou-caffe/site-media/gamenight.jpg"}
                             className="aspect-video w-full object-cover"
                           >
-                            <source src="/media/game-night.mp4" type="video/mp4" />
+                            <source src="https://res.cloudinary.com/cubiglnr/video/upload/v1796437976/bijou-caffe/site-media/game-night.mp4" type="video/mp4" />
                           </video>
                         </div>
                       )}
