@@ -59,11 +59,12 @@ export default function LoginPage() {
         callback: handleGoogleCredential,
       });
       googleBtnRef.current.innerHTML = "";
+      const btnWidth = Math.min(340, Math.floor((googleBtnRef.current.parentElement?.clientWidth || 340)));
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         theme: "outline",
         size: "large",
         shape: "pill",
-        width: 360,
+        width: btnWidth,
         text: "continue_with",
       });
       setGoogleReady(true);
@@ -115,11 +116,10 @@ export default function LoginPage() {
     <CustomerAuthLayout
       eyebrow="Welcome back"
       title="Sign in to Bijou."
-      subtitle="Access your account, favourites, and orders."
     >
-      <form className="space-y-4" onSubmit={onSubmit}>
+      <form className="space-y-3.5" onSubmit={onSubmit}>
         <Input
-          label="Email address"
+          label="Email"
           name="email"
           type="email"
           value={email}
@@ -167,19 +167,19 @@ export default function LoginPage() {
 
       {googleClientId && (
         <>
-          <div className="my-5 flex items-center gap-3">
+          <div className="my-4 flex items-center gap-3">
             <div className="h-px flex-1 bg-brand-black/10" />
             <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Or</span>
             <div className="h-px flex-1 bg-brand-black/10" />
           </div>
-          <div className="flex justify-center">
-            <div ref={googleBtnRef} className="min-h-[44px]" />
+          <div className="flex justify-center overflow-hidden">
+            <div ref={googleBtnRef} className="min-h-[44px] max-w-full" />
           </div>
           {!googleReady && <p className="mt-2 text-center text-xs text-muted">Loading Google sign-in...</p>}
         </>
       )}
 
-      <p className="mt-5 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-sm text-muted">
         Don&apos;t have an account?{" "}
         <Link href="/register" className="font-semibold text-accent transition hover:text-accent-deep">
           Create an account

@@ -57,20 +57,20 @@ export function CustomerAuthLayout({ title, subtitle, eyebrow = "Welcome to BIJO
 
         <main className="flex flex-1 items-center justify-center py-6 sm:py-8">
           <div className="w-full max-w-[460px]">
-            <div className="rounded-[2rem] bg-white px-6 py-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] sm:px-10 sm:py-8">
-              <div className="mb-5 text-center">
+            <div className="rounded-[2rem] bg-white px-6 py-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] sm:px-9 sm:py-7">
+              <div className="mb-4 text-center">
                 <Link href="/" className="inline-flex items-center" aria-label="BIJOU home">
                   <Image
                     src="/assets/bjlogoblack.png"
                     alt="BIJOU"
-                    width={140}
-                    height={140}
+                    width={120}
+                    height={120}
                     priority
-                    className="h-[120px] w-[120px] object-contain sm:h-[140px] sm:w-[140px]"
+                    className="h-[104px] w-[104px] object-contain sm:h-[120px] sm:w-[120px]"
                   />
                 </Link>
-                <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{eyebrow}</p>
-                <h1 className="mt-2 font-display text-[clamp(2.25rem,4.5vw,3.25rem)] leading-[0.92] tracking-[0.01em] text-brand-black">{title}</h1>
+                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{eyebrow}</p>
+                <h1 className="mt-2 font-display text-[clamp(2rem,4.2vw,3rem)] leading-[0.92] tracking-[0.01em] text-brand-black">{title}</h1>
                 {subtitle && <p className="mx-auto mt-2 max-w-sm text-[14px] leading-6 text-muted">{subtitle}</p>}
               </div>
 
