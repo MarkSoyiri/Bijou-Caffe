@@ -22,6 +22,14 @@ const STEPS: { id: Step; label: string }[] = [
   { id: 4, label: "Review" },
 ];
 
+const CHECKOUT_DRAFT_KEY = "bijou-checkout-draft";
+type CheckoutDraft = {
+  fulfilment: Fulfilment;
+  form: { fullName: string; phone: string; email: string; address: string; region: string; city: string; area: string; landmark: string; instructions: string; pickupTime: string };
+  promoCode: string;
+  step: Step;
+};
+
 export function CheckoutPageClient() {
   const router = useRouter();
   const items = useCartStore((s) => s.items);
@@ -56,6 +64,8 @@ export function CheckoutPageClient() {
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; name: string; discountPesewas: number; deliveryDiscountPesewas: number } | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);
   const [applyingPromo, setApplyingPromo] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
 
   const deliveryFee = fulfilment === "DELIVERY" ? 0 : 0; // display only; server is authoritative
   const promoDiscount = appliedPromo?.discountPesewas ?? 0;
@@ -117,17 +127,42 @@ export function CheckoutPageClient() {
   }, [items, fulfilment, appliedPromo, promoCode]);
 
   useEffect(() => {
+    try {
+      const raw = localStorage.getItem(CHECKOUT_DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as Partial<CheckoutDraft>;
+      if (draft.form && typeof draft.form === "object") {
+        setForm((current) => ({ ...current, ...draft.form }));
+      }
+      if (draft.fulfilment === "DELIVERY" || draft.fulfilment === "PICKUP") setFulfilment(draft.fulfilment);
+      if (typeof draft.promoCode === "string") setPromoCode(draft.promoCode);
+      if (draft.step && [1,2,3,4].includes(draft.step)) {
+        setStep(draft.step);
+        setCompleted({ 1: draft.step > 1, 2: draft.step > 2, 3: draft.step > 3, 4: false });
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
     apiFetch<{ user: { fullName: string; email: string; phone: string | null } }>("/auth/me")
-      .then((data) =>
+      .then((data) => {
+        setIsAuthenticated(true);
         setForm((current) => ({
           ...current,
-          fullName: data.user.fullName || current.fullName,
-          email: data.user.email || current.email,
-          phone: data.user.phone || current.phone,
-        })),
-      )
-      .catch(() => null);
+          fullName: current.fullName || data.user.fullName || "",
+          email: current.email || data.user.email || "",
+          phone: current.phone || data.user.phone || "",
+        }));
+      })
+      .catch(() => setIsAuthenticated(false));
   }, []);
+
+  useEffect(() => {
+    try {
+      const draft: CheckoutDraft = { fulfilment, form, promoCode, step };
+      localStorage.setItem(CHECKOUT_DRAFT_KEY, JSON.stringify(draft));
+    } catch {}
+  }, [fulfilment, form, promoCode, step]);
 
   function set<K extends keyof typeof form>(key: K, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -195,6 +230,10 @@ export function CheckoutPageClient() {
       setSubmitError("Your bag is empty. Add something before placing an order.");
       return;
     }
+    if (!isAuthenticated) {
+      setShowAuthPrompt(true);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -232,12 +271,18 @@ export function CheckoutPageClient() {
       );
 
       clearCart();
+      try { localStorage.removeItem(CHECKOUT_DRAFT_KEY); } catch {}
       if (data.authorizationUrl) {
         window.location.href = data.authorizationUrl;
         return;
       }
       router.push(`/checkout/verify?reference=${encodeURIComponent(data.order.payment.reference)}`);
     } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        setIsAuthenticated(false);
+        setShowAuthPrompt(true);
+        return;
+      }
       setSubmitError(err instanceof ApiClientError ? err.message : "Unable to start checkout. Please try again.");
     } finally {
       setSubmitting(false);
@@ -554,6 +599,39 @@ export function CheckoutPageClient() {
           </div>
         </aside>
       </div>
+
+      {showAuthPrompt && (
+        <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 px-4 py-6" role="dialog" aria-modal="true" aria-label="Login to continue">
+          <div className="w-full max-w-md rounded-[2rem] border border-line bg-paper p-6 shadow-[0_30px_90px_-30px_rgba(0,0,0,0.45)] sm:p-7">
+            <p className="eyebrow">Account required</p>
+            <h2 className="mt-3 font-display text-3xl text-ink sm:text-4xl">Login to Continue</h2>
+            <p className="mt-3 text-sm leading-7 text-espresso/70">
+              Please log in or create an account to place your order and complete your payment.
+            </p>
+            <div className="mt-6 flex flex-col gap-3">
+              <Link
+                href="/login?next=%2Fcheckout"
+                className="inline-flex items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep"
+              >
+                Log In
+              </Link>
+              <Link
+                href="/register?next=%2Fcheckout"
+                className="inline-flex items-center justify-center rounded-full border border-line px-6 py-3 text-sm font-semibold text-ink transition hover:bg-cream"
+              >
+                Create Account
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowAuthPrompt(false)}
+                className="mt-1 text-sm font-medium text-espresso/60 transition hover:text-ink"
+              >
+                Continue shopping
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

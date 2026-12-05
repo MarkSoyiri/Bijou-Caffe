@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -10,12 +10,23 @@ import { Input } from "@/components/ui/input";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 
+function safeNextPath(value: string | null) {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const { push } = useToast();
+  const [nextPath, setNextPath] = useState<string | null>(null);
   const [form, setForm] = useState({ fullName: "", email: "", phone: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setNextPath(safeNextPath(new URLSearchParams(window.location.search).get("next")));
+  }, []);
 
   function set(key: string, value: string) {
     setForm((current) => ({ ...current, [key]: value }));
@@ -28,7 +39,7 @@ export default function RegisterPage() {
     try {
       await apiFetch("/auth/register", { method: "POST", body: JSON.stringify(form) });
       push("Account created", "success");
-      router.push("/account");
+      router.push(nextPath || "/account");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Registration failed");
     } finally {
@@ -111,7 +122,7 @@ export default function RegisterPage() {
 
       <p className="mt-7 text-center text-sm text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-accent transition hover:text-accent-deep">
+        <Link href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login"} className="font-semibold text-accent transition hover:text-accent-deep">
           Sign in
         </Link>
       </p>

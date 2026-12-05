@@ -16,6 +16,12 @@ declare global {
   }
 }
 
+function safeNextPath(value: string | null) {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { push } = useToast();
@@ -26,6 +32,14 @@ export default function LoginPage() {
   const [googleReady, setGoogleReady] = useState(false);
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const [nextPath, setNextPath] = useState<string | null>(null);
+  const nextPathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const n = safeNextPath(new URLSearchParams(window.location.search).get("next"));
+    setNextPath(n);
+    nextPathRef.current = n;
+  }, []);
 
   useEffect(() => {
     if (!googleClientId || !googleBtnRef.current) return;
@@ -42,9 +56,11 @@ export default function LoginPage() {
         .then((data) => {
           push("Signed in successfully", "success");
           const role = data.user.role;
+          const dest = nextPathRef.current;
+          if (dest && role === "CUSTOMER") { router.push(dest); return; }
           if (role === "RIDER") router.push("/rider/dashboard");
           else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") router.push("/admin/dashboard");
-          else router.push("/account");
+          else router.push(dest || "/account");
         })
         .catch((err) => {
           setError(err instanceof ApiClientError ? err.message : "Google sign-in failed");
@@ -100,9 +116,10 @@ export default function LoginPage() {
       });
       push("Signed in successfully", "success");
       const role = data.user.role;
+      if (nextPath && role === "CUSTOMER") { router.push(nextPath); return; }
       if (role === "RIDER") router.push("/rider/dashboard");
       else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") router.push("/admin/dashboard");
-      else router.push("/account");
+      else router.push(nextPath || "/account");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Login failed");
     } finally {
@@ -181,7 +198,7 @@ export default function LoginPage() {
 
       <p className="mt-4 text-center text-sm text-muted">
         Don&apos;t have an account?{" "}
-        <Link href="/register" className="font-semibold text-accent transition hover:text-accent-deep">
+        <Link href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : "/register"} className="font-semibold text-accent transition hover:text-accent-deep">
           Create an account
         </Link>
       </p>
