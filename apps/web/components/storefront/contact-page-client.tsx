@@ -214,8 +214,8 @@ export function ContactPageClient() {
                     {isLoading ? <p className="mt-1.5 text-sm text-brand-black/60">Loading...</p> : openingHours.length > 0 ? (
                       <div className="mt-3 space-y-2 text-sm text-brand-black/75">
                         {compressOpeningHours(openingHours).map((h, i) => (
-                          <div key={`${h.label}-${i}`} className="flex justify-between gap-4 border-b border-black/[0.06] pb-2 last:border-0 last:pb-0">
-                            <span className="font-medium text-brand-black">{h.label}</span>
+                          <div key={`${h.label}-${i}`} className="flex items-baseline gap-6 border-b border-black/[0.06] pb-2 last:border-0 last:pb-0">
+                            <span className="min-w-[72px] font-medium text-brand-black">{h.label}</span>
                             <span>{h.closed ? "Closed" : `${formatTime(h.open)} to ${formatTime(h.close)}`}</span>
                           </div>
                         ))}
