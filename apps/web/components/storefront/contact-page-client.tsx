@@ -144,8 +144,8 @@ export function ContactPageClient() {
       <section className="relative overflow-hidden bg-brand-black text-white">
         <div className="absolute inset-0">
           <Image
-            src="https://res.cloudinary.com/cubiglnr/image/upload/v1796437978/bijou-caffe/site-media/gamenight.jpg"
-            alt="Warm restaurant interior at BIJOU Caffe"
+            src="/media/bijou_contact.png"
+            alt="BIJOU Caffe"
             fill
             priority
             sizes="100vw"
