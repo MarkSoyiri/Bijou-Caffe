@@ -379,6 +379,33 @@ export default function AdminOrdersPage() {
                 </section>
 
                 <section className="rounded-2xl border border-black/10 bg-white p-5">
+                  <h3 className="font-semibold text-brand-black">Payment attempts</h3>
+                  <p className="mt-1 text-xs text-brand-black/80">Paystack verification is server-side. The latest attempt reflects the current payment reference.</p>
+                  <div className="mt-3 space-y-2 text-sm">
+                    {(() => {
+                      const attempts = Array.isArray(detail.payment?.attempts) && detail.payment.attempts.length > 0
+                        ? detail.payment.attempts
+                        : (detail.payment?.reference ? [{ reference: detail.payment.reference, status: detail.payment.status, amountPesewas: detail.payment.amountPesewas, channel: detail.payment.channel, method: detail.payment.method, paystackTransactionId: detail.payment.paystackTransactionId, paidAt: detail.payment.paidAt, createdAt: detail.createdAt, failureReason: null }] : []);
+                      return attempts.length === 0 ? <p className="text-brand-black/75">No payment attempts recorded.</p> : attempts.slice().reverse().map((a:any, idx:number) => (
+                        <div key={`${a.reference}-${idx}`} className="rounded-xl border border-black/10 p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-medium">{a.reference}</span>
+                            <Badge tone={statusTone(String(a.status).toUpperCase())}>{String(a.status).toUpperCase()}</Badge>
+                          </div>
+                          <div className="mt-1 text-xs text-brand-black/80">
+                            {money(a.amountPesewas)}{a.channel || a.method ? ` · ${a.channel || a.method}` : ""}{a.paystackTransactionId ? ` · Tx ${a.paystackTransactionId}` : ""}
+                          </div>
+                          <div className="mt-1 text-xs text-brand-black/80">
+                            {a.paidAt ? `Paid ${fmtDate(a.paidAt)}` : a.verifiedAt ? `Verified ${fmtDate(a.verifiedAt)}` : a.initializedAt ? `Initialized ${fmtDate(a.initializedAt)}` : a.createdAt ? `Created ${fmtDate(a.createdAt)}` : ""}
+                            {a.failureReason ? ` · ${a.failureReason}` : ""}
+                          </div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-black/10 bg-white p-5">
                   <h3 className="font-semibold text-brand-black">Refunds</h3>
                   <p className="mt-1 text-xs text-brand-black/80">Financial action. Backend enforces `ADMIN_FINANCIAL_MANAGE`. Refunds are processed through Paystack and recorded only on verified backend confirmation.</p>
                   <div className="mt-3 space-y-2 text-sm">

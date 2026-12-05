@@ -76,6 +76,17 @@ body {
   }
 }
 
+@layer base {
+  /* Prevent iOS Safari auto-zoom on focused form controls on mobile. */
+  @media (max-width: 640px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
 @layer components {
   .admin-theme {
     --admin-text: #171717;

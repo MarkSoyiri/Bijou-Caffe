@@ -1,7 +1,7 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
-import { Download, X } from "lucide-react";
+import { Download, RefreshCw, X } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -12,6 +12,7 @@ export function PwaInstall() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [installed, setInstalled] = useState(false);
+  const [updateReady, setUpdateReady] = useState<ServiceWorker | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -19,8 +20,39 @@ export function PwaInstall() {
     const isStandalone = window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
     if (isStandalone) setInstalled(true);
 
+    let refreshing = false;
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js").then((reg) => {
+        // Check for updates on load and periodically.
+        reg.update().catch(() => {});
+        const interval = window.setInterval(() => { reg.update().catch(() => {}); }, 60 * 60 * 1000);
+
+        const onWaiting = () => {
+          if (reg.waiting) setUpdateReady(reg.waiting);
+        };
+        if (reg.waiting) setUpdateReady(reg.waiting);
+        reg.addEventListener("updatefound", () => {
+          const next = reg.installing;
+          if (!next) return;
+          next.addEventListener("statechange", () => {
+            if (next.state === "installed" && navigator.serviceWorker.controller) {
+              setUpdateReady(reg.waiting || next);
+            }
+          });
+        });
+        // Also listen for waiting state changes.
+        void onWaiting();
+        return () => window.clearInterval(interval);
+      }).catch(() => {});
+
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (refreshing) return;
+        const key = "bijou-sw-refreshed";
+        if (sessionStorage.getItem(key) === "1") return;
+        sessionStorage.setItem(key, "1");
+        refreshing = true;
+        window.location.reload();
+      });
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -36,14 +68,33 @@ export function PwaInstall() {
     };
   }, []);
 
-  if (installed || dismissed || !deferred) return null;
-
   async function install() {
     if (!deferred) return;
     await deferred.prompt();
     try { await deferred.userChoice; } catch {}
     setDeferred(null);
   }
+
+  function applyUpdate() {
+    if (!updateReady) { window.location.reload(); return; }
+    try { updateReady.postMessage({ type: "SKIP_WAITING" }); } catch {}
+    // Fallback if SW doesn't respond.
+    setTimeout(() => window.location.reload(), 800);
+  }
+
+  if (updateReady) {
+    return (
+      <div className="fixed bottom-20 right-4 z-[11000] max-w-[320px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:bottom-6">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">Update available</p>
+        <p className="mt-2 text-sm text-white/85">A new version of BIJOU Caffe is ready.</p>
+        <button onClick={applyUpdate} className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-[#587a46]">
+          <RefreshCw size={15} /> Refresh
+        </button>
+      </div>
+    );
+  }
+
+  if (installed || dismissed || !deferred) return null;
 
   return (
     <div className="fixed bottom-20 right-4 z-[11000] max-w-[320px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:bottom-6">

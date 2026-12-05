@@ -26,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ label, error, c
           ref={ref}
           id={inputId}
           type={resolvedType}
-          className={`w-full rounded-2xl border border-brand-black/10 bg-white px-4 py-3 text-sm text-brand-black outline-none transition placeholder:text-muted/60 focus:border-accent/50 focus:ring-4 focus:ring-accent/10 ${error ? "border-red-300" : ""} ${isPassword ? "pr-11" : ""} ${className}`}
+          className={`w-full rounded-2xl border border-brand-black/10 bg-white px-4 py-3 text-base sm:text-sm text-brand-black outline-none transition placeholder:text-muted/60 focus:border-accent/50 focus:ring-4 focus:ring-accent/10 ${error ? "border-red-300" : ""} ${isPassword ? "pr-11" : ""} ${className}`}
           {...props}
         />
         {isPassword && (

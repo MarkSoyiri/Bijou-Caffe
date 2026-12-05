@@ -42,6 +42,8 @@ export function AccountPageClient() {
   const [user, setUser] = useState<UserAccount | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [retryingRef, setRetryingRef] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -66,6 +68,27 @@ export function AccountPageClient() {
   async function logout() {
     await apiFetch("/auth/logout", { method: "POST" }).catch(() => null);
     router.push("/login");
+  }
+
+  async function retryPayment(reference: string) {
+    if (retryingRef) return;
+    setRetryingRef(reference);
+    setRetryError(null);
+    try {
+      const data = await apiFetch<{ authorizationUrl: string | null }>(`/orders/${encodeURIComponent(reference)}/retry-payment`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      if (data.authorizationUrl) {
+        window.location.href = data.authorizationUrl;
+        return;
+      }
+      setRetryError("Unable to start payment retry. Please try again.");
+    } catch (err) {
+      setRetryError(err instanceof Error ? err.message : "Unable to retry payment.");
+    } finally {
+      setRetryingRef(null);
+    }
   }
 
   if (loading) {
@@ -216,39 +239,47 @@ export function AccountPageClient() {
               </div>
             ) : (
               <div className="mt-4 space-y-3">
-                {recentOrders.map((order) => (
-                  <Link
-                    key={order.id}
-                    href={`/tracking/${encodeURIComponent(order.reference)}`}
-                    className="group block rounded-2xl border border-line bg-cream/20 p-4 transition hover:border-forest/15 hover:bg-cream/40 sm:p-5"
-                  >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold text-ink">{order.reference}</p>
-                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ${statusTone(order.orderStatus)}`}>
-                            {formatStatus(order.orderStatus)}
-                          </span>
+                {retryError && <p className="text-sm text-red-600">{retryError}</p>}
+                {recentOrders.map((order) => {
+                  const canRetry = order.payment?.status !== "SUCCESS" && order.orderStatus === "PENDING_PAYMENT";
+                  return (
+                    <div key={order.id} className="rounded-2xl border border-line bg-cream/20 p-4 transition hover:border-forest/15 hover:bg-cream/40 sm:p-5">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-semibold text-ink">{order.reference}</p>
+                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] ${statusTone(order.orderStatus)}`}>
+                              {formatStatus(order.orderStatus)}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[12px] text-espresso/50">
+                            {new Date(order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
+                            {" · "}
+                            {new Date(order.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                          </p>
                         </div>
-                        <p className="mt-1 text-[12px] text-espresso/50">
-                          {new Date(order.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}
-                          {" · "}
-                          {new Date(order.createdAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-                        </p>
+                        <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-start sm:gap-1">
+                          <p className="font-display text-xl text-forest sm:text-2xl">{formatGhs(order.totalPesewas)}</p>
+                          <Link href={`/tracking/${encodeURIComponent(order.reference)}`} className="inline-flex items-center gap-1 text-[11px] font-medium text-espresso/45 transition hover:text-forest">
+                            View details <ArrowUpRight size={13} />
+                          </Link>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end sm:justify-start sm:gap-1">
-                        <p className="font-display text-xl text-forest sm:text-2xl">{formatGhs(order.totalPesewas)}</p>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-espresso/45 transition group-hover:text-forest">
-                          View details <ArrowUpRight size={13} />
-                        </span>
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line/70 pt-3 text-[11px] text-espresso/50">
+                        <span>Payment: {formatStatus(order.payment?.status || "pending")}</span>
+                        <div className="flex items-center gap-3">
+                          {canRetry && (
+                            <button type="button" onClick={() => retryPayment(order.reference)} disabled={retryingRef === order.reference} className="inline-flex items-center justify-center rounded-full bg-forest px-3.5 py-2 text-[11px] font-semibold text-cream-light transition hover:bg-forest-deep disabled:opacity-60">
+                              {retryingRef === order.reference ? "Starting..." : "Retry Payment"}
+                            </button>
+                          )}
+                          <Link href={`/tracking/${encodeURIComponent(order.reference)}`} className="font-medium text-forest/80 hover:text-forest">Track order</Link>
+                        </div>
                       </div>
+                      {canRetry && <p className="mt-2 text-[12px] text-amber-700">Payment not completed. Your order is saved and you can try again.</p>}
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-line/70 pt-3 text-[11px] text-espresso/50">
-                      <span>Payment: {formatStatus(order.payment?.status || "pending")}</span>
-                      <span className="font-medium text-forest/80">Track order</span>
-                    </div>
-                  </Link>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

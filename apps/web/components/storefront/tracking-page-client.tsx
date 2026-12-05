@@ -42,6 +42,8 @@ export function TrackingPageClient({ reference }: { reference: string }) {
   const [loading, setLoading] = useState(true);
   const [phone, setPhone] = useState("");
   const [phoneNeeded, setPhoneNeeded] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   async function load(p?: string) {
     try {
@@ -63,6 +65,34 @@ export function TrackingPageClient({ reference }: { reference: string }) {
       }
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function retryPayment() {
+    if (!tracking || retrying) return;
+    setRetrying(true);
+    setRetryError(null);
+    try {
+      const body = phone.trim() ? { phone: phone.trim() } : {};
+      const data = await apiFetch<{ order: Order; authorizationUrl: string | null }>(
+        `/orders/${encodeURIComponent(tracking.reference)}/retry-payment`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+      if (data.authorizationUrl) {
+        window.location.href = data.authorizationUrl;
+        return;
+      }
+      setRetryError("Unable to start payment retry. Please try again.");
+    } catch (err) {
+      const msg = err instanceof ApiClientError ? err.message : "Unable to retry payment.";
+      if (err instanceof ApiClientError && err.status === 403) {
+        setPhoneNeeded(true);
+        setRetryError("Verify the phone number used for this order, then retry payment.");
+      } else {
+        setRetryError(msg);
+      }
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -157,6 +187,28 @@ export function TrackingPageClient({ reference }: { reference: string }) {
               })}
             </div>
           </div>
+
+          {tracking.payment.status !== "SUCCESS" && tracking.orderStatus === "PENDING_PAYMENT" && (
+            <div className="surface p-5 sm:p-7 border-amber-200 bg-amber-50/40">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">Payment not completed</p>
+              <h2 className="mt-2 font-display text-2xl text-ink">Your order is still saved.</h2>
+              <p className="mt-2 text-sm text-espresso/70">Your payment wasn't completed. You can retry payment now without placing a new order.</p>
+              <div className="mt-4 grid gap-2 text-sm text-espresso/70 sm:grid-cols-2">
+                <div><span className="text-espresso/50">Order reference:</span> <span className="font-semibold text-ink">{tracking.reference}</span></div>
+                <div><span className="text-espresso/50">Amount due:</span> <span className="font-semibold text-ink">{formatGhs(tracking.totalPesewas)}</span></div>
+              </div>
+              {phoneNeeded && (
+                <div className="mt-4">
+                  <label className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/50">Phone number used for this order</label>
+                  <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm" placeholder="e.g. 0500000000" />
+                </div>
+              )}
+              {retryError && <p className="mt-3 text-sm text-red-600">{retryError}</p>}
+              <button type="button" onClick={retryPayment} disabled={retrying} className="mt-4 inline-flex items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep disabled:opacity-60">
+                {retrying ? "Starting payment..." : "Retry Payment"}
+              </button>
+            </div>
+          )}
 
           {!isPickup && rider && (
             <div className="surface p-5 sm:p-7">
