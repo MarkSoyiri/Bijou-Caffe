@@ -175,9 +175,6 @@ export function ContactPageClient() {
             <div className="rounded-[2rem] border border-black/[0.07] bg-white p-6 sm:p-8 lg:p-9 shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">Contact information</p>
               <h2 className="mt-3 font-display text-3xl sm:text-4xl text-brand-black tracking-[0.01em]">Reach the BIJOU team</h2>
-              <p className="mt-3 max-w-md text-sm leading-7 text-brand-black/65">
-                Use the details below or send us a message. We&apos;ll respond with care and clarity.
-              </p>
 
               <div className="mt-9 space-y-6">
                 <div className="flex gap-4">
@@ -233,8 +230,7 @@ export function ContactPageClient() {
             <div className="rounded-[2rem] border border-white/10 bg-brand-black p-6 sm:p-8 text-white shadow-[0_10px_40px_rgba(0,0,0,0.12)]">
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">Quick contact</p>
               <h3 className="mt-3 font-display text-2xl sm:text-3xl tracking-[0.01em]">Prefer a direct line?</h3>
-              <p className="mt-3 text-sm leading-7 text-white/68">Reach us through the available channels below.</p>
-              <div className="mt-7 flex flex-wrap gap-3">
+              <div className="mt-6 flex flex-wrap gap-3">
                 {phones.length > 0 && <a href={`tel:${phones[0].replace(/\s+/g, "")}`} className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-brand-black transition hover:bg-accent hover:text-white"><Phone size={16} /> Call us</a>}
                 {email && <a href={`mailto:${email}`} className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:border-accent hover:text-accent"><Mail size={16} /> Email us</a>}
                 {whatsapp && <a href={`https://wa.me/${whatsapp.replace(/[^\d]/g, "")}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:border-accent hover:text-accent"><MessageCircle size={16} /> WhatsApp us</a>}
@@ -247,7 +243,6 @@ export function ContactPageClient() {
           <div className="rounded-[2rem] border border-black/[0.07] bg-white p-6 sm:p-8 lg:p-9 shadow-[0_10px_40px_rgba(0,0,0,0.04)]">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-accent">Send a message</p>
             <h2 className="mt-3 font-display text-3xl sm:text-4xl text-brand-black tracking-[0.01em]">Let&apos;s start a conversation</h2>
-            <p className="mt-3 max-w-md text-sm leading-7 text-brand-black/65">Share your question, feedback, or request. We read every message carefully.</p>
 
             <div className="mt-8">
               <div className={`transition-all duration-300 ${showForm ? "opacity-0 -translate-y-1 pointer-events-none h-0 overflow-hidden" : "opacity-100"}`}>
@@ -280,11 +275,10 @@ export function ContactPageClient() {
                         {errors.message && <p className="text-xs font-medium text-red-600">{errors.message}</p>}
                       </div>
 
-                      <div className="flex flex-col gap-4 pt-1 sm:flex-row sm:items-center">
+                      <div className="pt-1">
                         <Button type="submit" disabled={submitting} className="sm:min-w-[180px]">
                           {submitting ? "Sending..." : (<span className="inline-flex items-center gap-2">Send message <Send size={15} /></span>)}
                         </Button>
-                        <p className="text-xs leading-5 text-brand-black/55">We&apos;ll review your message and respond as soon as possible.</p>
                       </div>
 
                       {submitMessage && (

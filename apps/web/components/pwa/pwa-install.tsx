@@ -24,13 +24,18 @@ export function PwaInstall() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").then((reg) => {
         // Check for updates on load and periodically.
-        reg.update().catch(() => {});
-        const interval = window.setInterval(() => { reg.update().catch(() => {}); }, 60 * 60 * 1000);
+        const checkForUpdate = () => { reg.update().catch(() => {}); };
+        checkForUpdate();
+        const interval = window.setInterval(checkForUpdate, 60 * 60 * 1000);
 
-        const onWaiting = () => {
-          if (reg.waiting) setUpdateReady(reg.waiting);
+        const onVisible = () => { if (document.visibilityState === "visible") checkForUpdate(); };
+        window.addEventListener("focus", checkForUpdate);
+        document.addEventListener("visibilitychange", onVisible);
+
+        const markReady = () => {
+          if (reg.waiting && navigator.serviceWorker.controller) setUpdateReady(reg.waiting);
         };
-        if (reg.waiting) setUpdateReady(reg.waiting);
+        markReady();
         reg.addEventListener("updatefound", () => {
           const next = reg.installing;
           if (!next) return;
@@ -40,9 +45,18 @@ export function PwaInstall() {
             }
           });
         });
-        // Also listen for waiting state changes.
-        void onWaiting();
-        return () => window.clearInterval(interval);
+
+        navigator.serviceWorker.addEventListener("message", (event) => {
+          if (event.data?.type === "SW_ACTIVATED" || event.data?.type === "SW_UPDATED") {
+            checkForUpdate();
+          }
+        });
+
+        return () => {
+          window.clearInterval(interval);
+          window.removeEventListener("focus", checkForUpdate);
+          document.removeEventListener("visibilitychange", onVisible);
+        };
       }).catch(() => {});
 
       navigator.serviceWorker.addEventListener("controllerchange", () => {
