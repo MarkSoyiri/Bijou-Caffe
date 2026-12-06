@@ -1,7 +1,10 @@
-﻿const CACHE_NAME = "bijou-caffe-v2";
+﻿const CACHE_NAME = "bijou-caffe-v3";
+const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
-self.addEventListener("install", () => {
-  // New version installs in the background and waits for user confirmation.
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("message", (event) => {

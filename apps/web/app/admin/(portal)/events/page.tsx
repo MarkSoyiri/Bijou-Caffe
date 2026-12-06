@@ -16,12 +16,14 @@ type EventConfig = any;
 const CATEGORIES = ["Food & Dining","Entertainment","Seasonal","Special Event","Announcement","Other"];
 const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const STATUSES = ["DRAFT","SCHEDULED","PUBLISHED","ARCHIVED"];
-const FREQUENCIES = ["EVERY_VISIT","ONCE_PER_SESSION","ONCE_PER_DAY","ONCE_UNTIL_EVENT_ENDS"];
+const FREQUENCIES = ["EVERY_VISIT","ONCE_PER_SESSION","ONCE_PER_DAY","ONCE_UNTIL_EVENT_ENDS","EVERY_LAUNCH"];
 
 const emptyForm: any = {
   title: "", slug: "", description: "", fullDescription: "", category: "Announcement", image: "", images: "",
   status: "DRAFT", eventType: "ONE_TIME", showOnHomepage: true, showOnSignature: true,
   showAsPopup: true, showAsBanner: false, audience: "HOMEPAGE_ONLY",
+  popupStyle: "DEFAULT", ctaShowPill: true, ctaTargetType: "CUSTOM_URL", ctaTargetValue: "",
+  ctaTheme: "GREEN",
   popupPriority: 0, displayFrequency: "ONCE_PER_SESSION", displayDelaySeconds: 2, minIntervalMinutes: 0, reappearAfterDismiss: false,
   recurringDays: [] as number[], startDate: "", endDate: "", publishAt: "", unpublishAt: "", timezone: "Africa/Accra",
   startTime: "", endTime: "", ctaLabel: "", ctaHref: "", location: "",
@@ -42,6 +44,8 @@ function toForm(e: any) {
     category: e.category || "Announcement", image: e.image || "", images: (e.images || []).join(", "),
     status: e.status || (e.enabled ? "PUBLISHED" : "DRAFT"), eventType: e.eventType || "ONE_TIME",
     showOnHomepage: !!e.showOnHomepage, showOnSignature: !!e.showOnSignature, showAsPopup: !!e.showAsPopup, showAsBanner: !!e.showAsBanner,
+    popupStyle: e.popupStyle || "DEFAULT", ctaShowPill: e.ctaShowPill !== false, ctaTargetType: e.ctaTargetType || "CUSTOM_URL", ctaTargetValue: e.ctaTargetValue || "",
+    ctaTheme: e.ctaTheme || "GREEN",
     audience: e.audience || "HOMEPAGE_ONLY", popupPriority: e.popupPriority ?? 0, displayFrequency: e.displayFrequency || "ONCE_PER_SESSION",
     displayDelaySeconds: e.displayDelaySeconds ?? 2, minIntervalMinutes: e.minIntervalMinutes ?? 0, reappearAfterDismiss: !!e.reappearAfterDismiss,
     recurringDays: Array.isArray(e.recurringDays) ? e.recurringDays : (e.recurringDay !== null && e.recurringDay !== undefined ? [e.recurringDay] : []),
@@ -61,7 +65,9 @@ function toPayload(f: any) {
     category: f.category || null, image: f.image.trim() || null, images: splitCsv(f.images),
     enabled: f.status === "PUBLISHED", status: f.status, eventType: f.eventType,
     showOnHomepage: !!f.showOnHomepage, showOnSignature: !!f.showOnSignature, showAsPopup: !!f.showAsPopup, showAsBanner: !!f.showAsBanner,
-    audience: f.audience, popupPriority: Number(f.popupPriority) || 0, displayFrequency: f.displayFrequency,
+    audience: f.audience || "HOMEPAGE_ONLY", popupStyle: f.popupStyle || "DEFAULT", ctaShowPill: !!f.ctaShowPill, ctaTargetType: f.ctaTargetType || "CUSTOM_URL", ctaTargetValue: f.ctaTargetValue?.trim() || null,
+    ctaTheme: f.ctaTheme || "GREEN",
+    popupPriority: Number(f.popupPriority) || 0, displayFrequency: f.displayFrequency,
     displayDelaySeconds: Number(f.displayDelaySeconds) || 0, minIntervalMinutes: Number(f.minIntervalMinutes) || 0, reappearAfterDismiss: !!f.reappearAfterDismiss,
     recurringDays: f.eventType === "RECURRING" ? f.recurringDays : [], recurringDay: f.eventType === "RECURRING" && f.recurringDays.length ? f.recurringDays[0] : null,
     startDate: f.startDate ? new Date(f.startDate).toISOString() : null, endDate: f.endDate ? new Date(f.endDate).toISOString() : null,
@@ -214,13 +220,44 @@ export default function AdminEventsPage() {
             <p className="font-medium text-sm">Popup display</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.showAsPopup} onChange={e=>set("showAsPopup",e.target.checked)} /> Show as popup</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.showAsBanner} onChange={e=>set("showAsBanner",e.target.checked)} /> Show as homepage banner (flag)</label>
+            <label className="block text-sm">Popup style
+              <select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.popupStyle} onChange={e=>set("popupStyle",e.target.value)}>
+                <option value="DEFAULT">Default card</option>
+                <option value="OVERLAY_BANNER_ALERT">Overlay Banner Alert</option>
+              </select>
+            </label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.reappearAfterDismiss} onChange={e=>set("reappearAfterDismiss",e.target.checked)} /> Reappear after dismissal</label>
-            <label className="block text-sm">Audience<select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.audience} onChange={e=>set("audience",e.target.value)}><option value="HOMEPAGE_ONLY">Homepage only</option><option value="ALL_CUSTOMER_PAGES">All customer pages</option></select></label>
+            <label className="block text-sm">Audience<select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.audience} onChange={e=>set("audience",e.target.value)}><option value="HOMEPAGE_ONLY">Homepage only</option><option value="ALL_CUSTOMER_PAGES">All customer pages</option><option value="MENU_ONLY">Menu page only</option></select></label>
             <label className="block text-sm">Display frequency<select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.displayFrequency} onChange={e=>set("displayFrequency",e.target.value)}>{FREQUENCIES.map(f=><option key={f} value={f}>{f.replaceAll("_"," ")}</option>)}</select></label>
             <div className="grid grid-cols-3 gap-3">
               <Input label="Priority" type="number" value={form.popupPriority} onChange={e=>set("popupPriority",Number(e.target.value))} />
               <Input label="Delay (s)" type="number" value={form.displayDelaySeconds} onChange={e=>set("displayDelaySeconds",Number(e.target.value))} />
               <Input label="Min interval (min)" type="number" value={form.minIntervalMinutes} onChange={e=>set("minIntervalMinutes",Number(e.target.value))} />
+            </div>
+            <div className="border-t border-black/10 pt-3 space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-black/80">CTA / Target</p>
+              <Input label="CTA label (default ORDER NOW)" value={form.ctaLabel} onChange={e=>set("ctaLabel",e.target.value)} />
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.ctaShowPill} onChange={e=>set("ctaShowPill",e.target.checked)} /> Show pill CTA button</label>
+              <label className="block text-sm">CTA target type
+                <select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.ctaTargetType} onChange={e=>set("ctaTargetType",e.target.value)}>
+                  <option value="CUSTOM_URL">Custom URL/path</option>
+                  <option value="MENU_ITEM">Menu item (ID)</option>
+                  <option value="CATEGORY">Menu category (slug)</option>
+                  <option value="RESERVATIONS">Reservations page</option>
+                  <option value="EVENT_PAGE">Event page (slug)</option>
+                  <option value="NONE">None</option>
+                </select>
+              </label>
+              {form.ctaTargetType !== "NONE" && form.ctaTargetType !== "RESERVATIONS" && (
+                <Input label={form.ctaTargetType === "CUSTOM_URL" ? "Target URL or path" : "Target value (ID/slug)"} value={form.ctaTargetValue} onChange={e=>set("ctaTargetValue",e.target.value)} />
+              )}
+              <label className="block text-sm">CTA button theme
+                <select className="mt-1 w-full rounded-xl border border-black/10 px-3 py-2" value={form.ctaTheme} onChange={e=>set("ctaTheme",e.target.value)}>
+                  <option value="GREEN">Green (#7ACD5D)</option>
+                  <option value="CREAM">Cream (#E8D8BD)</option>
+                  <option value="ESPRESSO">Espresso (#35200F)</option>
+                </select>
+              </label>
             </div>
           </div>
 

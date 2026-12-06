@@ -15,8 +15,8 @@ importers:
   apps/api:
     dependencies:
       '@bijou/shared':
-        specifier: file:packages/shared
-        version: file:apps/api/packages/shared
+        specifier: workspace:*
+        version: link:../../packages/shared
       argon2:
         specifier: ^0.43.0
         version: 0.43.1
@@ -173,9 +173,6 @@ packages:
   '@alloc/quick-lru@5.3.0':
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
-
-  '@bijou/shared@file:apps/api/packages/shared':
-    resolution: {directory: apps/api/packages/shared, type: directory}
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
@@ -3281,10 +3278,6 @@ packages:
 snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
-
-  '@bijou/shared@file:apps/api/packages/shared':
-    dependencies:
-      zod: 3.25.76
 
   '@emnapi/runtime@1.11.3':
     dependencies:

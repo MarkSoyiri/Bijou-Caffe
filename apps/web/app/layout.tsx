@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Bebas_Neue, Instrument_Serif, Sora } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
-import { InitialLoader } from "@/components/ui/initial-loader";
 import { PwaInstall } from "@/components/pwa/pwa-install";
+import { PwaLaunchSplash } from "@/components/pwa/pwa-launch-splash";
 
 const display = Bebas_Neue({
   weight: "400",
@@ -59,8 +59,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${display.variable} ${accent.variable} ${body.variable}`}>
+      <head>
+        <link rel="preload" as="image" href="/pwa-splash.jpg" fetchPriority="high" />
+        <link rel="apple-touch-startup-image" href="/pwa-splash.jpg" />
+      </head>
       <body>
-        <InitialLoader />
+        <PwaLaunchSplash />
         <Providers>
           {children}
           <PwaInstall />
