@@ -17,6 +17,7 @@
 
 * {
   border-color: var(--line);
+  -webkit-tap-highlight-color: transparent;
 }
 
 html {
@@ -35,6 +36,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   overflow-x: clip;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+nav a,
+nav button {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 ::selection {

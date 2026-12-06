@@ -1,7 +1,7 @@
 ﻿const CACHE_NAME = "bijou-caffe-v2";
 
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
+self.addEventListener("install", () => {
+  // New version installs in the background and waits for user confirmation.
 });
 
 self.addEventListener("message", (event) => {
@@ -14,7 +14,11 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    ).then(() => self.clients.claim()).then(() =>
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => client.postMessage({ type: "SW_ACTIVATED" }));
+      })
+    )
   );
 });
 

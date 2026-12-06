@@ -2,13 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ArrowUpRight, Clock, Plus } from "lucide-react";
 import type { Product } from "@bijou/shared";
 import { fetchMenu, fetchPublicEvents, type PublicEvent } from "@/lib/menu";
 import { categoryImage, images, productImage } from "@/lib/images";
 import { formatGhs } from "@/lib/format";
+import { hasEnteredMenu } from "@/lib/visitor-preference";
 import { useCartStore } from "@/stores/cart-store";
 import { useUiStore } from "@/stores/ui-store";
 import { useToast } from "@/components/ui/toast";
@@ -155,11 +157,7 @@ function GamesNightFeature({ event }: { event: PublicEvent }) {
 
           <Reveal delay={0.08} className="order-1 lg:order-2">
             <div className="relative min-h-[340px] overflow-hidden rounded-[2rem] sm:min-h-[440px] lg:min-h-[560px]">
-              {event.image ? (
-                <Image src={event.image} alt={event.title} fill sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover transition-transform duration-[1.2s] ease-editorial hover:scale-[1.03]" />
-              ) : (
-                <div className="absolute inset-0 bg-brand-black/10" />
-              )}
+              <Image src={event.image || "/media/gamenight.jpg"} alt={event.title} fill sizes="(max-width: 1024px) 100vw, 55vw" className="object-cover transition-transform duration-[1.2s] ease-editorial hover:scale-[1.03]" />
               <div className="absolute inset-0 bg-gradient-to-t from-brand-black/20 via-transparent to-transparent" />
               {dayLabel && (
                 <div className="absolute left-5 top-5 rounded-full bg-white/90 px-4 py-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-brand-black backdrop-blur">
@@ -174,17 +172,101 @@ function GamesNightFeature({ event }: { event: PublicEvent }) {
   );
 }
 
+function ReviewsSection() {
+  const reviews = [
+    { name: "Ama K.", quote: "The food was fresh, tasty, and beautifully served.", tag: "Dine-in" },
+    { name: "Daniel O.", quote: "Great vibes and amazing meals. Definitely coming back.", tag: "Games Night" },
+    { name: "Nana Y.", quote: "My order arrived on time and everything was delicious.", tag: "Delivery" },
+  ];
+
+  return (
+    <section className="bg-[#F6F3EE] py-16 sm:py-20">
+      <div className="container-bijou">
+        <Reveal>
+          <div className="max-w-2xl">
+            <p className="eyebrow">Reviews</p>
+            <h2 className="mt-3 font-display text-[clamp(2.4rem,5vw,4.2rem)] leading-[0.92] tracking-[0.01em] text-brand-black">
+              What customers <span className="font-accent italic accent-word">say.</span>
+            </h2>
+          </div>
+        </Reveal>
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
+          {reviews.map((review) => (
+            <Reveal key={review.name}>
+              <article className="group relative flex h-full flex-col overflow-hidden rounded-[1.75rem] border border-accent/30 bg-accent p-6 text-white shadow-[0_10px_30px_rgba(102,139,83,0.22)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(102,139,83,0.3)]">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm tracking-[0.14em] text-white">★★★★★</p>
+                  <span className="rounded-full bg-white/15 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white">{review.tag}</span>
+                </div>
+                <p className="mt-5 font-display text-[2.2rem] leading-none text-white/25">“</p>
+                <p className="mt-2 text-[15px] leading-7 text-white/90">{review.quote}</p>
+                <div className="mt-6 flex items-center gap-3 border-t border-white/15 pt-4">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[11px] font-semibold text-accent">
+                    {review.name.split(" ").map((p) => p[0]).join("")}
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-white">{review.name}</p>
+                    <p className="text-[11px] text-white/70">Bijou customer</p>
+                  </div>
+                </div>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const FALLBACK_GAMES_NIGHT: PublicEvent = {
+  id: "fallback-games-night",
+  slug: "games-night",
+  title: "Games Night Friday",
+  description: "Good food, games, and a great time with friends.",
+  image: "/media/gamenight.jpg",
+  startDate: null,
+  endDate: null,
+  startTime: null,
+  endTime: null,
+  recurringDay: 5,
+  ctaLabel: "Learn more",
+  ctaHref: "/contact",
+  showOnHomepage: true,
+  createdAt: "",
+  updatedAt: "",
+} as unknown as PublicEvent;
+
 export function HomePage() {
-  const menuQuery = useQuery({ queryKey: ["menu"], queryFn: fetchMenu });
-  const eventsQuery = useQuery({ queryKey: ["public-events"], queryFn: fetchPublicEvents });
+  const router = useRouter();
+  const [landingReady, setLandingReady] = useState(false);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("home") === "1") {
+      setLandingReady(true);
+      return;
+    }
+    if (hasEnteredMenu()) {
+      router.replace("/menu");
+      return;
+    }
+    setLandingReady(true);
+  }, [router]);
+
+  const menuQuery = useQuery({ queryKey: ["menu"], queryFn: fetchMenu, enabled: landingReady });
+  const eventsQuery = useQuery({ queryKey: ["public-events"], queryFn: fetchPublicEvents, enabled: landingReady });
   const products = menuQuery.data?.products ?? [];
   const events = (eventsQuery.data?.events ?? []).filter((e) => e.showOnHomepage);
   const tacosEvent = events.find((e) => e.slug === "tacos-tuesday");
-  const gamesEvent = events.find((e) => e.slug === "games-night");
+  const gamesEvent = events.find((e) => e.slug === "games-night") || FALLBACK_GAMES_NIGHT;
   const visibleProducts = useMemo(() => {
     const picks = products.filter((p) => p.popular || p.featured);
     return (picks.length > 0 ? picks : products).slice(0, 4);
   }, [products]);
+
+  if (!landingReady) {
+    return <div className="min-h-screen bg-brand-black" aria-hidden="true" />;
+  }
 
   return (
     <div className="overflow-x-clip bg-white text-brand-black">
@@ -200,7 +282,7 @@ export function HomePage() {
                 <span className="font-accent italic tracking-[-0.03em] text-accent">Real crave.</span>
               </h1>
               <p className="mt-6 max-w-xl text-[15px] leading-7 text-white/75 sm:text-base sm:leading-8">
-                Fried rice, jollof, tacos, loaded fries, sweet potato chips, and refreshing drinks.
+                Fresh meals, made to satisfy.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Link href="/menu" className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-brand-black transition hover:bg-accent hover:text-white">
@@ -224,13 +306,12 @@ export function HomePage() {
         <div className="container-bijou">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="eyebrow"> The menu</p>
-              <h2 className="mt-3 font-display text-[clamp(2.8rem,6vw,5.5rem)] leading-[0.9] tracking-[0.01em] text-brand-black">
-                Browse & <span className="font-accent italic accent-word">order.</span>
+              <h2 className="font-display text-[clamp(2.6rem,6vw,5rem)] leading-[0.9] tracking-[0.01em] text-brand-black">
+                Popular <span className="font-accent italic accent-word">picks.</span>
               </h2>
             </div>
             <Link href="/menu" className="inline-flex items-center gap-2 rounded-full border border-brand-black/15 px-5 py-3 text-sm font-semibold text-brand-black transition hover:bg-brand-black hover:text-white">
-              Full menu <ArrowRight size={15} />
+              View menu <ArrowRight size={15} />
             </Link>
           </div>
 
@@ -253,6 +334,8 @@ export function HomePage() {
       {tacosEvent && <TacosTuesdayFeature event={tacosEvent} />}
       {gamesEvent && <GamesNightFeature event={gamesEvent} />}
 
+      <ReviewsSection />
+
       {/* CTA */}
       <section className="relative overflow-clip bg-white py-20 sm:py-24">
         <div className="container-bijou">
@@ -264,14 +347,11 @@ export function HomePage() {
             </Reveal>
             <Reveal delay={0.08}>
               <div className="px-2 py-4 sm:px-4 lg:px-8">
-                <p className="eyebrow"> Ready when you are</p>
-                <h2 className="mt-4 font-display text-[clamp(3rem,6vw,5.5rem)] leading-[0.88] tracking-[0.01em] text-brand-black">
+                <h2 className="mt-2 font-display text-[clamp(2.8rem,6vw,5rem)] leading-[0.9] tracking-[0.01em] text-brand-black">
                   Your next meal,<br /><span className="font-accent italic accent-word">one tap away.</span>
                 </h2>
-                <p className="mt-5 max-w-md text-[15px] leading-7 text-muted">Delivery or pickup in Kumasi.</p>
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <div className="mt-8">
                   <Link href="/menu" className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-black px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-accent">Order Now <ArrowUpRight size={16} /></Link>
-                  <Link href="/account" className="inline-flex items-center justify-center gap-2 rounded-full border border-brand-black/15 px-7 py-3.5 text-sm font-semibold text-brand-black transition hover:bg-brand-black hover:text-white">My account</Link>
                 </div>
               </div>
             </Reveal>

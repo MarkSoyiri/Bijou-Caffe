@@ -8,7 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import type { Product } from "@bijou/shared";
-import { fetchCategories, fetchProducts } from "@/lib/menu";
+import { fetchCategories, fetchMenu, fetchProducts } from "@/lib/menu";
+import { markMenuEntered } from "@/lib/visitor-preference";
 import { categoryImage, images, productImage } from "@/lib/images";
 import { formatGhs } from "@/lib/format";
 import { useCartStore } from "@/stores/cart-store";
@@ -256,6 +257,10 @@ function CompactProductCard({ product }: { product: Product }) {
 export function MenuPageClient() {
   const router = useRouter();
   const sp = useSearchParams();
+
+  useEffect(() => {
+    markMenuEntered();
+  }, []);
   const initialCategory = sp.get("category") || "";
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -277,6 +282,7 @@ export function MenuPageClient() {
     queryKey: ["products", { category, search: debounced }],
     queryFn: () => fetchProducts({ category: category || undefined, search: debounced || undefined, limit: 24 }),
   });
+  const menuQuery = useQuery({ queryKey: ["menu"], queryFn: fetchMenu });
 
   const categories = categoriesQuery.data?.categories ?? [];
   const rawProducts = productsQuery.data?.items ?? [];
@@ -295,6 +301,26 @@ export function MenuPageClient() {
     const picks = products.filter((p) => p.featured || p.popular);
     return (picks.length > 0 ? picks : products).slice(0, 5);
   }, [products]);
+
+  const signatureProducts = useMemo(() => {
+    const all = menuQuery.data?.products ?? [];
+    return all
+      .filter((p) => p.signature)
+      .sort((a, b) => (a.signatureOrder ?? 0) - (b.signatureOrder ?? 0) || a.name.localeCompare(b.name));
+  }, [menuQuery.data?.products]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const scrollToSignature = () => {
+      if (window.location.hash !== "#signature") return;
+      const el = document.getElementById("signature");
+      if (!el) return;
+      window.setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    };
+    scrollToSignature();
+    window.addEventListener("hashchange", scrollToSignature);
+    return () => window.removeEventListener("hashchange", scrollToSignature);
+  }, [signatureProducts.length, menuQuery.isLoading]);
 
   const popular = useMemo(() => {
     const picks = products.filter((p) => p.popular || p.featured);
@@ -404,6 +430,26 @@ export function MenuPageClient() {
       {!hasFilters && <FeaturedBanner products={featured} />}
 
       <CategoryRow categories={categories} active={category} onSelect={onCategory} />
+
+      {!hasFilters && (
+        <section id="signature" className="container-bijou scroll-mt-28 pt-10 sm:pt-12">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Our Signatures</p>
+            <h2 className="mt-1 font-display text-3xl tracking-[0.01em] text-brand-black sm:text-4xl">Signature Foods</h2>
+          </div>
+          {signatureProducts.length > 0 ? (
+            <div className="-mx-4 mt-5 flex gap-3 overflow-x-auto px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
+              {signatureProducts.map((product) => (
+                <div key={product.id} className="min-w-[58vw] snap-start sm:min-w-0">
+                  <CompactProductCard product={product} />
+                </div>
+              ))}
+            </div>
+          ) : !menuQuery.isLoading ? (
+            <p className="mt-4 text-sm text-brand-black/60">Signature dishes will appear here soon.</p>
+          ) : null}
+        </section>
+      )}
 
       {showPopular && (
         <section className="container-bijou pt-10 sm:pt-12">

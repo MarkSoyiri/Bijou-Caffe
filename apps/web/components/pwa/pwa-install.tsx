@@ -13,6 +13,7 @@ export function PwaInstall() {
   const [dismissed, setDismissed] = useState(false);
   const [installed, setInstalled] = useState(false);
   const [updateReady, setUpdateReady] = useState<ServiceWorker | null>(null);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -23,7 +24,6 @@ export function PwaInstall() {
     let refreshing = false;
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").then((reg) => {
-        // Check for updates on load and periodically.
         const checkForUpdate = () => { reg.update().catch(() => {}); };
         checkForUpdate();
         const interval = window.setInterval(checkForUpdate, 60 * 60 * 1000);
@@ -32,24 +32,32 @@ export function PwaInstall() {
         window.addEventListener("focus", checkForUpdate);
         document.addEventListener("visibilitychange", onVisible);
 
-        const markReady = () => {
-          if (reg.waiting && navigator.serviceWorker.controller) setUpdateReady(reg.waiting);
-        };
-        markReady();
-        reg.addEventListener("updatefound", () => {
-          const next = reg.installing;
-          if (!next) return;
-          next.addEventListener("statechange", () => {
-            if (next.state === "installed" && navigator.serviceWorker.controller) {
-              setUpdateReady(reg.waiting || next);
+        const watchInstalling = (worker: ServiceWorker | null) => {
+          if (!worker) return;
+          worker.addEventListener("statechange", () => {
+            if (worker.state === "installed" && navigator.serviceWorker.controller) {
+              setUpdateReady(reg.waiting || worker);
             }
           });
+        };
+
+        const markReady = () => {
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            setUpdateReady(reg.waiting);
+            return;
+          }
+          if (reg.installing) watchInstalling(reg.installing);
+        };
+        markReady();
+
+        reg.addEventListener("updatefound", () => {
+          watchInstalling(reg.installing);
         });
 
-        navigator.serviceWorker.addEventListener("message", (event) => {
-          if (event.data?.type === "SW_ACTIVATED" || event.data?.type === "SW_UPDATED") {
-            checkForUpdate();
-          }
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (refreshing) return;
+          refreshing = true;
+          window.location.reload();
         });
 
         return () => {
@@ -58,15 +66,6 @@ export function PwaInstall() {
           document.removeEventListener("visibilitychange", onVisible);
         };
       }).catch(() => {});
-
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (refreshing) return;
-        const key = "bijou-sw-refreshed";
-        if (sessionStorage.getItem(key) === "1") return;
-        sessionStorage.setItem(key, "1");
-        refreshing = true;
-        window.location.reload();
-      });
     }
 
     const onBeforeInstall = (e: Event) => {
@@ -90,20 +89,39 @@ export function PwaInstall() {
   }
 
   function applyUpdate() {
+    if (updating) return;
+    setUpdating(true);
+    try {
+      sessionStorage.removeItem("bijou-sw-refreshed");
+    } catch {}
     if (!updateReady) { window.location.reload(); return; }
-    try { updateReady.postMessage({ type: "SKIP_WAITING" }); } catch {}
-    // Fallback if SW doesn't respond.
-    setTimeout(() => window.location.reload(), 800);
+    try { updateReady.postMessage({ type: "SKIP_WAITING" }); } catch { window.location.reload(); return; }
+    // Fallback if controllerchange doesn't fire.
+    setTimeout(() => window.location.reload(), 1500);
   }
 
   if (updateReady) {
     return (
-      <div className="fixed bottom-20 right-4 z-[11000] max-w-[320px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:bottom-6">
+      <div className="fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-[11000] mx-auto max-w-[360px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:inset-x-auto md:bottom-6 md:right-4 md:mx-0">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">Update available</p>
-        <p className="mt-2 text-sm text-white/85">A new version of BIJOU Caffe is ready.</p>
-        <button onClick={applyUpdate} className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-[#587a46]">
-          <RefreshCw size={15} /> Refresh
-        </button>
+        <p className="mt-2 pr-4 text-sm leading-6 text-white/85">A new version of BIJOU Caffe is ready.</p>
+        <div className="mt-3 flex items-center gap-2">
+          <button
+            onClick={applyUpdate}
+            disabled={updating}
+            className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#587a46] active:scale-[0.98] disabled:opacity-70 [touch-action:manipulation]"
+          >
+            <RefreshCw size={15} className={updating ? "animate-spin" : ""} />
+            {updating ? "Updating..." : "Update now"}
+          </button>
+          <button
+            onClick={() => setUpdateReady(null)}
+            disabled={updating}
+            className="inline-flex items-center rounded-full px-3 py-2 text-sm font-medium text-white/70 transition hover:text-white disabled:opacity-50"
+          >
+            Later
+          </button>
+        </div>
       </div>
     );
   }
@@ -111,13 +129,13 @@ export function PwaInstall() {
   if (installed || dismissed || !deferred) return null;
 
   return (
-    <div className="fixed bottom-20 right-4 z-[11000] max-w-[320px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:bottom-6">
-      <button onClick={() => setDismissed(true)} aria-label="Dismiss install prompt" className="absolute right-2 top-2 rounded-md p-1 text-white/80 hover:text-white">
+    <div className="fixed inset-x-4 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-[11000] mx-auto max-w-[360px] rounded-2xl border border-white/10 bg-[#111] p-4 text-white shadow-2xl md:inset-x-auto md:bottom-6 md:right-4 md:mx-0">
+      <button onClick={() => setDismissed(true)} aria-label="Dismiss install prompt" className="absolute right-2 top-2 rounded-md p-1 text-white/80 hover:text-white [touch-action:manipulation]">
         <X size={14} />
       </button>
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-accent">Install app</p>
-      <p className="mt-2 pr-4 text-sm text-white/85">Install BIJOU Caffe for a faster, app-like experience.</p>
-      <button onClick={install} className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-[#587a46]">
+      <p className="mt-2 pr-4 text-sm leading-6 text-white/85">Install BIJOU Caffe for a faster, app-like experience.</p>
+      <button onClick={install} className="mt-3 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#587a46] active:scale-[0.98] [touch-action:manipulation]">
         <Download size={15} /> Install
       </button>
     </div>

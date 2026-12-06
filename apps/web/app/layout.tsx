@@ -28,9 +28,18 @@ const body = Sora({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  applicationName: "BIJOU Caffe",
   title: {
     default: "BIJOU | Premium Food, Delivered",
     template: "%s | BIJOU",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "BIJOU Caffe",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
   },
   description:
     "BIJOU is a premium food brand in Kumasi, Ghana — serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",

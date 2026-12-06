@@ -187,6 +187,7 @@ export function AccountPageClient() {
                 {[
                   { href: "/menu", label: "Browse the menu", description: "Discover something fresh", icon: ShoppingBag },
                   { href: "/cart", label: "View your bag", description: "Review items before checkout", icon: Package },
+                  { href: "/orders", label: "Order history", description: "See your past and current orders", icon: Clock },
                   { href: "/checkout", label: "Checkout", description: "Complete your current order", icon: ArrowUpRight },
                 ].map((item) => {
                   const Icon = item.icon;
@@ -220,7 +221,9 @@ export function AccountPageClient() {
                 <h2 className="mt-2 font-display text-3xl text-ink sm:text-4xl">Recent orders</h2>
               </div>
               {recentOrders.length > 0 && (
-                <p className="text-[12px] font-medium text-espresso/45">{recentOrders.length} total</p>
+                <Link href="/orders" className="text-[12px] font-medium text-forest transition hover:text-forest-deep">
+                  View all
+                </Link>
               )}
             </div>
 

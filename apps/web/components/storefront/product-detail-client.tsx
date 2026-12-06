@@ -351,7 +351,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
           </div>
           <Button onClick={addToCart} disabled={unavailable} size="lg" className="h-12 min-w-0 flex-1 rounded-full px-4 text-[13px] shadow-soft sm:px-6 sm:text-[14px]">
             <ShoppingBag size={17} className="shrink-0" />
-            <span className="whitespace-nowrap">{unavailable ? "Unavailable" : `Add to bag - ${formatGhs(unitTotal * qty)}`}</span>
+            <span className="whitespace-nowrap">{unavailable ? "Unavailable" : `Add - ${formatGhs(unitTotal * qty)}`}</span>
           </Button>
         </div>
       </div>

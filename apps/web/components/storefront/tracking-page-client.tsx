@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Bike, CheckCircle2, ChefHat, Clock3, MapPin, Package, Phone, Truck, XCircle } from "lucide-react";
+import { ArrowLeft, Bike, CheckCircle2, ChefHat, ChevronDown, Clock3, MapPin, Package, Phone, RefreshCw, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import type { Order, PublicOrderTracking } from "@bijou/shared";
@@ -25,36 +25,97 @@ const STATUS_LABELS: Record<string, string> = {
   COMPLETED: "Completed",
 };
 
-function iconFor(status: string) {
-  if (status.includes("DELIVER") || status === "OUT_FOR_DELIVERY") return Truck;
-  if (status.includes("RIDER")) return Bike;
-  if (status.includes("PREPAR")) return ChefHat;
-  if (status.includes("CANCEL") || status.includes("FAILED")) return XCircle;
-  if (status.includes("PENDING")) return Clock3;
-  if (status.includes("COMPLETED") || status.includes("COLLECTED") || status.includes("DELIVERED")) return CheckCircle2;
-  return Package;
+type Stage = { key: string; label: string; icon: typeof Clock3; message: string };
+
+function stagesFor(isPickup: boolean): Stage[] {
+  return [
+    { key: "placed", label: "Order Placed", icon: ShoppingBag, message: "Your order has been received." },
+    { key: "confirmed", label: "Order Confirmed", icon: CheckCircle2, message: "Your order has been confirmed." },
+    { key: "preparing", label: "Preparing Your Food", icon: ChefHat, message: "Our kitchen is preparing your meal." },
+    { key: "ready", label: isPickup ? "Ready for Pickup" : "Ready for Dispatch", icon: Package, message: isPickup ? "Your order is ready for pickup." : "Your order is ready for dispatch." },
+    { key: "out", label: isPickup ? "Collected" : "Out for Delivery", icon: isPickup ? CheckCircle2 : Truck, message: isPickup ? "Your order has been collected." : "Your rider is on the way." },
+    { key: "done", label: isPickup ? "Completed" : "Delivered", icon: CheckCircle2, message: isPickup ? "Your order is complete." : "Your order has been delivered." },
+  ];
+}
+
+function stageIndex(status: string, isPickup: boolean): number {
+  const s = status.toUpperCase();
+  if (s === "DELIVERED" || s === "COMPLETED" || s === "CUSTOMER_COLLECTED") return 5;
+  if (isPickup) {
+    if (s === "COLLECTED") return 5;
+    if (s.includes("READY")) return 3;
+  } else {
+    if (s === "OUT_FOR_DELIVERY" || s === "COLLECTED") return 4;
+    if (s.includes("READY") || s.includes("RIDER")) return 3;
+  }
+  if (s === "PREPARING") return 2;
+  if (s === "CONFIRMED") return 1;
+  return 0; // PENDING_PAYMENT / AWAITING_CONFIRMATION / unknown
+}
+
+function statusLabel(status: string) {
+  return STATUS_LABELS[status] || status.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function isException(status: string) {
+  const s = status.toUpperCase();
+  return s.includes("CANCEL") || s.includes("FAIL");
+}
+
+function formatTime(value: string | null | undefined) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+}
+
+function timeForStage(stageKey: string, tracking: PublicOrderTracking): string | null {
+  const history = tracking.statusHistory || [];
+  const find = (...statuses: string[]) => {
+    const found = history.find((h) => statuses.includes(h.status));
+    return found?.createdAt ? formatTime(found.createdAt) : null;
+  };
+  switch (stageKey) {
+    case "placed": return formatTime(tracking.createdAt);
+    case "confirmed": return find("CONFIRMED");
+    case "preparing": return find("PREPARING");
+    case "ready": return find("READY_FOR_PICKUP", "READY_FOR_COLLECTION", "RIDER_ASSIGNED", "RIDER_ACCEPTED");
+    case "out": return find("OUT_FOR_DELIVERY", "COLLECTED");
+    case "done": return find("DELIVERED", "COMPLETED", "CUSTOMER_COLLECTED");
+    default: return null;
+  }
 }
 
 export function TrackingPageClient({ reference }: { reference: string }) {
   const [tracking, setTracking] = useState<PublicOrderTracking | null>(null);
-  const [fullOrder, setFullOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [phone, setPhone] = useState("");
   const [phoneNeeded, setPhoneNeeded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
-  async function load(p?: string) {
+  async function load(p?: string, manual = false) {
+    if (manual) setRefreshing(true);
     try {
       const qs = p ? `?phone=${encodeURIComponent(p)}` : "";
       const data = await apiFetch<{ tracking: PublicOrderTracking; order?: Order; canViewFull: boolean }>(
         `/orders/tracking/${encodeURIComponent(reference)}${qs}`,
       );
-      setTracking(data.tracking);
-      setFullOrder(data.order ?? null);
+      setTracking((prev) => {
+        if (!prev) {
+          const s = data.tracking.orderStatus;
+          const done = s === "DELIVERED" || s === "COMPLETED" || s === "CUSTOMER_COLLECTED" || s.includes("CANCEL") || s.includes("FAIL");
+          if (done) setSummaryOpen(true);
+        }
+        return data.tracking;
+      });
       setPhoneNeeded(false);
       setError(null);
+      setLastUpdated(new Date());
     } catch (err) {
       const msg = err instanceof ApiClientError ? err.message : "Unable to load order tracking.";
       if (err instanceof ApiClientError && err.status === 403 && msg.toLowerCase().includes("phone")) {
@@ -65,6 +126,7 @@ export function TrackingPageClient({ reference }: { reference: string }) {
       }
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }
 
@@ -87,7 +149,7 @@ export function TrackingPageClient({ reference }: { reference: string }) {
       const msg = err instanceof ApiClientError ? err.message : "Unable to retry payment.";
       if (err instanceof ApiClientError && err.status === 403) {
         setPhoneNeeded(true);
-        setRetryError("Verify the phone number used for this order, then retry payment.");
+        setRetryError("Enter the phone number used for this order, then retry.");
       } else {
         setRetryError(msg);
       }
@@ -99,21 +161,43 @@ export function TrackingPageClient({ reference }: { reference: string }) {
   useEffect(() => {
     let active = true;
     (async () => { if (active) await load(phone || undefined); })();
-    const id = setInterval(() => { if (!phoneNeeded) void load(phone || undefined); }, 15000);
-    return () => { active = false; clearInterval(id); };
+    const id = setInterval(() => {
+      if (!phoneNeeded && document.visibilityState === "visible") void load(phone || undefined);
+    }, 15000);
+    const onVisible = () => { if (document.visibilityState === "visible" && !phoneNeeded) void load(phone || undefined); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; clearInterval(id); document.removeEventListener("visibilitychange", onVisible); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reference, phoneNeeded]);
 
-  if (loading) return <div className="container-bijou py-16 text-sm text-espresso/60">Loading order tracking...</div>;
+  const isPickup = tracking?.fulfilmentType === "PICKUP";
+  const stages = useMemo(() => stagesFor(isPickup), [isPickup]);
+  const currentIndex = tracking ? stageIndex(tracking.orderStatus, isPickup) : 0;
+  const exceptional = tracking ? isException(tracking.orderStatus) : false;
+
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 sm:px-6 sm:pt-8">
+        <div className="h-10 w-10 animate-pulse rounded-full bg-cream" />
+        <div className="mt-5 h-3 w-20 animate-pulse rounded-full bg-cream" />
+        <div className="mt-3 h-10 w-56 animate-pulse rounded-full bg-cream" />
+        <div className="mt-6 space-y-4">
+          <div className="h-40 animate-pulse rounded-[1.5rem] bg-cream" />
+          <div className="h-64 animate-pulse rounded-[1.5rem] bg-cream" />
+        </div>
+      </div>
+    );
+  }
 
   if (phoneNeeded && !tracking) {
     return (
-      <div className="container-bijou py-16">
-        <div className="surface max-w-xl p-6">
-          <h1 className="font-display text-3xl text-ink">Verify your order</h1>
-          <p className="mt-2 text-sm text-espresso/70">Enter the phone number used for this guest order to view tracking.</p>
-          <form className="mt-4 flex gap-2" onSubmit={(e)=>{e.preventDefault(); setLoading(true); void load(phone);}}>
-            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="Phone number" className="flex-1 rounded-xl border border-line px-4 py-3 text-sm" />
-            <button className="rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-cream-light">Verify</button>
+      <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-6 sm:px-6">
+        <div className="surface p-5 sm:p-6">
+          <h1 className="font-display text-3xl text-ink">Track Order</h1>
+          <p className="mt-2 text-sm text-espresso/65">Enter the phone number used for this order.</p>
+          <form className="mt-4 flex gap-2" onSubmit={(e) => { e.preventDefault(); setLoading(true); void load(phone); }}>
+            <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Phone number" className="flex-1 rounded-xl border border-line px-4 py-3 text-sm" inputMode="tel" />
+            <button className="rounded-xl bg-forest px-4 py-3 text-sm font-semibold text-cream-light [touch-action:manipulation]">Verify</button>
           </form>
           {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
         </div>
@@ -123,144 +207,229 @@ export function TrackingPageClient({ reference }: { reference: string }) {
 
   if (error || !tracking) {
     return (
-      <div className="container-bijou py-16">
-        <div className="surface max-w-xl p-6">
-          <h1 className="font-display text-3xl text-ink">Order not found</h1>
-          <p className="mt-2 text-sm text-espresso/70">{error || "We couldn't find this order."}</p>
-          <Link href="/" className="mt-4 inline-flex rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light">Go home</Link>
+      <div className="mx-auto w-full max-w-xl px-4 pb-10 pt-6 sm:px-6">
+        <div className="surface p-5 sm:p-6 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-cream text-forest"><Package size={22} /></div>
+          <h1 className="mt-4 font-display text-3xl text-ink">Order not found</h1>
+          <p className="mt-2 text-sm text-espresso/65">{error || "We couldn't find this order."}</p>
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <button type="button" onClick={() => { setLoading(true); setError(null); void load(phone || undefined); }} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink [touch-action:manipulation]">Try again</button>
+            <Link href="/" className="rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light">Go home</Link>
+          </div>
         </div>
       </div>
     );
   }
 
-  const statusLabel = STATUS_LABELS[tracking.orderStatus] ?? tracking.orderStatus;
-  const isPickup = tracking.fulfilmentType === "PICKUP";
   const trackingExt = tracking as PublicOrderTracking & {
-    rider?: { fullName?: string; profilePhoto?: string; phone?: string; currentLocation?: { updatedAt?: string } };
-    deliveryTracking?: { status?: string };
+    rider?: { fullName?: string; profilePhoto?: string; phone?: string; currentLocation?: { lat?: number; lng?: number; updatedAt?: string } | null };
+    deliveryTracking?: { status?: string; estimatedArrivalAt?: string | null; failureReason?: string | null } | null;
   };
   const rider = trackingExt.rider;
   const dt = trackingExt.deliveryTracking;
+  const currentStage = exceptional ? null : stages[currentIndex];
+  const statusMessage = exceptional
+    ? (tracking.orderStatus === "CANCELLED" ? "This order was cancelled." : dt?.failureReason || "There was an issue with this order.")
+    : currentStage?.message || statusLabel(tracking.orderStatus);
+  const eta = dt?.estimatedArrivalAt ? formatTime(dt.estimatedArrivalAt) : null;
+  const showRider = !isPickup && !!rider && ["RIDER_ASSIGNED", "RIDER_ACCEPTED", "COLLECTED", "OUT_FOR_DELIVERY", "DELIVERED", "COMPLETED"].includes(tracking.orderStatus);
 
   return (
-    <div className="container-bijou pb-16 pt-8 sm:pt-12">
-      <Link href="/" className="inline-flex items-center gap-2 text-[12px] font-semibold text-espresso/60 transition hover:text-forest">
-        <ArrowLeft size={14} /> Back home
-      </Link>
-
-      <div className="mt-5 max-w-2xl">
-        <p className="eyebrow">Order tracking</p>
-        <h1 className="display-xl mt-4 text-balance text-ink">Track your <span className="italic-accent">order.</span></h1>
-        <p className="mt-4 text-[15px] leading-7 text-espresso/70">
-          Reference <span className="rounded-full bg-paper px-2.5 py-1 font-mono text-[12px] font-semibold text-forest">{tracking.reference}</span>
-        </p>
+    <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-4 sm:px-6 sm:pt-6">
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper text-ink transition active:scale-[0.97] hover:bg-cream [touch-action:manipulation]" aria-label="Home">
+          <ArrowLeft size={18} />
+        </Link>
+        <div className="min-w-0 text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/45">Track Order</p>
+          <p className="mt-0.5 truncate font-mono text-[11px] text-forest">{tracking.reference}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => void load(phone || undefined, true)} aria-label="Refresh" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper text-ink transition active:scale-[0.97] hover:bg-cream [touch-action:manipulation]">
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+          </button>
+          <Link href="/contact" className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-paper text-ink transition active:scale-[0.97] hover:bg-cream [touch-action:manipulation]" aria-label="Help">
+            <Phone size={16} />
+          </Link>
+        </div>
       </div>
 
-      <div className="mt-9 grid gap-4 lg:grid-cols-[1fr_380px] lg:items-start">
-        <div className="space-y-4">
-          <div className="surface p-5 sm:p-7">
-            <div className="mb-6 rounded-2xl border border-line bg-cream/35 p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/45">Current status</p>
-              <p className="mt-1 font-display text-3xl text-ink">{statusLabel}</p>
-              <p className="mt-1 text-sm text-espresso/60">Payment: {tracking.payment.status}</p>
-            </div>
+      <div className="mt-5 rounded-[1.5rem] border border-line bg-paper p-5 shadow-soft">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className={`text-[11px] font-semibold uppercase tracking-[0.16em] ${exceptional ? "text-red-600" : "text-accent"}`}>
+              {exceptional ? "Order update" : isPickup ? "Pickup status" : "Delivery status"}
+            </p>
+            <h1 className="mt-2 font-display text-[2rem] leading-[0.95] tracking-[0.01em] text-ink sm:text-[2.6rem]">
+              {exceptional ? statusLabel(tracking.orderStatus) : (currentStage?.label || statusLabel(tracking.orderStatus))}
+            </h1>
+            <p className="mt-2 text-[13px] leading-6 text-espresso/65">{statusMessage}</p>
+          </div>
+          <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold ${tracking.payment.status === "SUCCESS" ? "bg-[#edf5ea] text-[#4f6f40]" : "bg-amber-50 text-amber-800"}`}>
+            {tracking.payment.status === "SUCCESS" ? "Paid" : tracking.payment.status}
+          </span>
+        </div>
 
-            <div className="flex flex-col gap-1">
-              {tracking.statusHistory.map((step, index) => {
-                const Icon = iconFor(step.status);
-                const latest = index === tracking.statusHistory.length - 1;
-                return (
-                  <div key={`${step.status}-${step.createdAt}-${index}`} className="flex gap-4">
-                    <div className="flex flex-col items-center">
-                      <span className={`flex h-10 w-10 items-center justify-center rounded-full border ${latest ? "border-forest bg-forest text-cream-light" : "border-line bg-cream/50 text-espresso/50"}`}>
-                        <Icon size={16} />
-                      </span>
-                      {index < tracking.statusHistory.length - 1 && <span className="my-1 h-10 w-px bg-line" />}
-                    </div>
-                    <div className="pb-5">
-                      <p className={`text-sm font-semibold ${latest ? "text-ink" : "text-espresso/60"}`}>{STATUS_LABELS[step.status] ?? step.status}</p>
-                      <p className="mt-0.5 text-[12px] text-espresso/45">{new Date(step.createdAt).toLocaleString()}</p>
-                      {step.note && <p className="mt-1 text-[12px] text-espresso/55">{step.note}</p>}
-                    </div>
+        {eta && !exceptional && (
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cream px-3 py-2 text-[12px] text-espresso/70">
+            <Clock3 size={14} className="text-forest" />
+            <span>Estimated arrival: <span className="font-semibold text-ink">{eta}</span></span>
+          </div>
+        )}
+        {lastUpdated && (
+          <p className="mt-3 text-[10px] text-espresso/35">Updated {lastUpdated.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</p>
+        )}
+      </div>
+
+      {tracking.payment.status !== "SUCCESS" && tracking.orderStatus === "PENDING_PAYMENT" && (
+        <div className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50/50 p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-700">Payment required</p>
+          <p className="mt-2 text-sm text-espresso/70">Your order is saved. Complete payment to confirm it.</p>
+          <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+            <span className="text-espresso/55">Amount</span>
+            <span className="font-semibold text-ink">{formatGhs(tracking.totalPesewas)}</span>
+          </div>
+          {phoneNeeded && (
+            <div className="mt-3">
+              <label className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-espresso/50">Phone number</label>
+              <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm" placeholder="e.g. 0500000000" inputMode="tel" />
+            </div>
+          )}
+          {retryError && <p className="mt-2 text-sm text-red-600">{retryError}</p>}
+          <button type="button" onClick={retryPayment} disabled={retrying} className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60 [touch-action:manipulation]">
+            {retrying ? "Starting..." : "Pay now"}
+          </button>
+        </div>
+      )}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_360px] lg:items-start">
+        <div className="space-y-4">
+          <div className="surface p-5 sm:p-6">
+            <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">Order progress</h2>
+            <div className="mt-4">
+              {exceptional ? (
+                <div className="flex gap-4">
+                  <div className="flex flex-col items-center">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-600"><XCircle size={18} /></span>
                   </div>
-                );
-              })}
+                  <div className="pb-1">
+                    <p className="text-sm font-semibold text-ink">{statusLabel(tracking.orderStatus)}</p>
+                    <p className="mt-1 text-[12px] text-espresso/55">{statusMessage}</p>
+                    <p className="mt-1 text-[11px] text-espresso/40">{formatTime(tracking.updatedAt) || ""}</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col">
+                  {stages.map((stage, index) => {
+                    const Icon = stage.icon;
+                    const done = index < currentIndex;
+                    const current = index === currentIndex;
+                    const upcoming = index > currentIndex;
+                    const time = timeForStage(stage.key, tracking);
+                    return (
+                      <div key={stage.key} className="flex gap-4">
+                        <div className="flex flex-col items-center">
+                          <span className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
+                            done ? "border-forest bg-forest text-cream-light" : current ? "border-forest bg-leaf-pale text-forest" : "border-line bg-white text-espresso/35"
+                          }`}>
+                            {done ? <CheckCircle2 size={17} /> : <Icon size={17} />}
+                          </span>
+                          {index < stages.length - 1 && <span className={`my-1 w-px flex-1 min-h-[28px] ${done ? "bg-forest/40" : "bg-line"}`} />}
+                        </div>
+                        <div className={`pb-5 ${upcoming ? "opacity-55" : ""}`}>
+                          <p className={`text-sm font-semibold ${current ? "text-forest" : done ? "text-ink" : "text-espresso/55"}`}>{stage.label}</p>
+                          <p className="mt-0.5 text-[12px] leading-5 text-espresso/50">
+                            {current ? statusMessage : done ? "Completed" : "Upcoming"}
+                          </p>
+                          {time && <p className="mt-1 text-[11px] text-espresso/40">{time}</p>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
-          {tracking.payment.status !== "SUCCESS" && tracking.orderStatus === "PENDING_PAYMENT" && (
-            <div className="surface p-5 sm:p-7 border-amber-200 bg-amber-50/40">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-700">Payment not completed</p>
-              <h2 className="mt-2 font-display text-2xl text-ink">Your order is still saved.</h2>
-              <p className="mt-2 text-sm text-espresso/70">Your payment wasn't completed. You can retry payment now without placing a new order.</p>
-              <div className="mt-4 grid gap-2 text-sm text-espresso/70 sm:grid-cols-2">
-                <div><span className="text-espresso/50">Order reference:</span> <span className="font-semibold text-ink">{tracking.reference}</span></div>
-                <div><span className="text-espresso/50">Amount due:</span> <span className="font-semibold text-ink">{formatGhs(tracking.totalPesewas)}</span></div>
-              </div>
-              {phoneNeeded && (
-                <div className="mt-4">
-                  <label className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/50">Phone number used for this order</label>
-                  <input value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-2 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm" placeholder="e.g. 0500000000" />
+          {showRider && (
+            <div className="surface p-5 sm:p-6">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">Your rider</h2>
+              <div className="mt-4 flex items-center gap-4">
+                {rider?.profilePhoto ? (
+                  <img src={rider.profilePhoto} alt={rider.fullName || "Rider"} className="h-14 w-14 rounded-full object-cover" />
+                ) : (
+                  <div className="flex h-14 w-14 items-center justify-center rounded-full bg-forest/10 text-forest"><Bike size={22} /></div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold text-ink">{rider?.fullName || "Assigned rider"}</p>
+                  <p className="text-sm text-espresso/60">{dt?.status ? statusLabel(dt.status) : "Assigned"}</p>
                 </div>
-              )}
-              {retryError && <p className="mt-3 text-sm text-red-600">{retryError}</p>}
-              <button type="button" onClick={retryPayment} disabled={retrying} className="mt-4 inline-flex items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep disabled:opacity-60">
-                {retrying ? "Starting payment..." : "Retry Payment"}
-              </button>
-            </div>
-          )}
-
-          {!isPickup && rider && (
-            <div className="surface p-5 sm:p-7">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/45">Your rider</p>
-              <div className="mt-3 flex items-center gap-4">
-                {rider.profilePhoto ? <img src={rider.profilePhoto} alt={rider.fullName} className="h-14 w-14 rounded-full object-cover" /> : <div className="h-14 w-14 rounded-full bg-forest/10 flex items-center justify-center text-forest"><Bike size={22}/></div>}
-                <div>
-                  <p className="font-semibold text-ink">{rider.fullName}</p>
-                  <p className="text-sm text-espresso/60">{dt?.status ? STATUS_LABELS[dt.status] || dt.status : "Assigned"}</p>
-                </div>
+                {rider?.phone && (
+                  <a href={`tel:${rider.phone}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-paper text-forest transition active:scale-[0.97] [touch-action:manipulation]" aria-label="Call rider">
+                    <Phone size={17} />
+                  </a>
+                )}
               </div>
-              {rider.currentLocation && (
-                <p className="mt-3 text-xs text-espresso/55 flex items-center gap-2"><MapPin size={14}/> Live location available · updated {new Date(rider.currentLocation.updatedAt).toLocaleTimeString()}</p>
+              {rider?.currentLocation?.updatedAt && (
+                <p className="mt-3 flex items-center gap-2 text-[11px] text-espresso/50">
+                  <MapPin size={13} /> Location updated {formatTime(rider.currentLocation.updatedAt)}
+                </p>
               )}
-              {rider.phone && <a href={`tel:${rider.phone}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-forest"><Phone size={14}/> Contact rider</a>}
-              <p className="mt-3 text-xs text-espresso/45">Live map view requires a configured map provider; location coordinates are shown when available.</p>
+              {!isPickup && tracking.orderStatus === "OUT_FOR_DELIVERY" && !rider?.currentLocation && (
+                <p className="mt-3 text-[11px] text-espresso/50">Live location is not available right now.</p>
+              )}
             </div>
           )}
         </div>
 
         <aside className="space-y-4">
-          <div className="surface p-5 sm:p-6">
-            <h2 className="font-display text-3xl text-ink">Order summary</h2>
-            <div className="mt-4 space-y-2 text-sm">
-              {tracking.items.map((item, idx) => (
-                <div key={`${item.name}-${idx}`} className="flex justify-between gap-3">
-                  <span className="text-espresso/70"><span className="font-semibold text-ink">{item.quantity}×</span> {item.name}</span>
-                  <span className="font-medium text-ink">{formatGhs(item.lineTotalPesewas)}</span>
+          <div className="surface overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setSummaryOpen((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left [touch-action:manipulation] sm:px-6"
+              aria-expanded={summaryOpen}
+            >
+              <div>
+                <h2 className="font-display text-2xl text-ink">Order summary</h2>
+                <p className="mt-0.5 text-[12px] text-espresso/50">{tracking.items.length} item{tracking.items.length === 1 ? "" : "s"} · {formatGhs(tracking.totalPesewas)}</p>
+              </div>
+              <ChevronDown size={18} className={`shrink-0 text-espresso/45 transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
+            </button>
+            {summaryOpen && (
+              <div className="border-t border-line px-5 pb-5 pt-4 sm:px-6">
+                <div className="space-y-3">
+                  {tracking.items.map((item, idx) => (
+                    <div key={`${item.name}-${idx}`} className="flex items-start justify-between gap-3 text-sm">
+                      <div className="min-w-0">
+                        <p className="text-espresso/75"><span className="font-semibold text-ink">{item.quantity}×</span> {item.name}</p>
+                        {item.selections?.length > 0 && <p className="mt-0.5 text-[11px] leading-5 text-espresso/45">{item.selections.map((s) => `${s.groupName}: ${s.optionLabel}`).join(" · ")}</p>}
+                      </div>
+                      <span className="shrink-0 font-medium text-ink">{formatGhs(item.lineTotalPesewas)}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-            <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
-              <div className="flex justify-between"><span className="text-espresso/60">Subtotal</span><span>{formatGhs(tracking.subtotalPesewas)}</span></div>
-              {tracking.discountTotalPesewas > 0 && <div className="flex justify-between text-accent"><span>Discount</span><span>-{formatGhs(tracking.discountTotalPesewas)}</span></div>}
-              <div className="flex justify-between"><span className="text-espresso/60">Delivery</span><span>{formatGhs(tracking.deliveryFeePesewas)}</span></div>
-              <div className="flex justify-between border-t border-line pt-3 font-semibold text-ink"><span>Total</span><span>{formatGhs(tracking.totalPesewas)}</span></div>
-            </div>
+                <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
+                  <div className="flex justify-between"><span className="text-espresso/60">Subtotal</span><span>{formatGhs(tracking.subtotalPesewas)}</span></div>
+                  {tracking.discountTotalPesewas > 0 && <div className="flex justify-between text-accent"><span>Discount</span><span>-{formatGhs(tracking.discountTotalPesewas)}</span></div>}
+                  <div className="flex justify-between"><span className="text-espresso/60">Delivery</span><span>{formatGhs(tracking.deliveryFeePesewas)}</span></div>
+                  <div className="flex justify-between border-t border-line pt-3 font-semibold text-ink"><span>Total</span><span>{formatGhs(tracking.totalPesewas)}</span></div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="surface p-5 sm:p-6">
-            <h3 className="font-display text-2xl text-ink">{isPickup ? "Pickup" : "Delivery"}</h3>
-            <p className="mt-2 text-sm text-espresso/70">
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">{isPickup ? "Pickup" : "Delivery"}</h3>
+            <p className="mt-2 text-sm leading-6 text-ink">
               {isPickup
                 ? `${tracking.pickup?.location || "Bijou Caffe"}${tracking.pickup?.pickupTime ? ` · ${tracking.pickup.pickupTime}` : ""}`
-                : [tracking.delivery?.address, tracking.delivery?.area, tracking.delivery?.city, tracking.delivery?.region].filter(Boolean).join(", ")}
+                : [tracking.delivery?.address, tracking.delivery?.area, tracking.delivery?.city, tracking.delivery?.region].filter(Boolean).join(", ") || "—"}
             </p>
-          </div>
-
-          <div className="surface p-5 sm:p-6">
-            <Link href="/menu" className="flex items-center justify-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep">
-              Explore the menu <ArrowUpRight size={15} />
-            </Link>
+            <div className="mt-4 space-y-2 border-t border-line pt-4 text-[12px]">
+              <div className="flex justify-between gap-3"><span className="text-espresso/50">Payment</span><span className="font-medium text-ink">{tracking.payment.status}{(tracking.payment.channel || tracking.payment.method) ? ` · ${tracking.payment.channel || tracking.payment.method}` : ""}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-espresso/50">Placed</span><span className="text-ink">{formatTime(tracking.createdAt) || "—"}</span></div>
+            </div>
           </div>
         </aside>
       </div>

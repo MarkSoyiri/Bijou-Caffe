@@ -120,7 +120,7 @@ export function ProductCard({ product, large = false, className = "" }: ProductC
             disabled={unavailable}
             className="rounded-full bg-brand-black px-3.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {unavailable ? "Unavailable" : needsCustomization ? "Customise" : "Add to bag"}
+            {unavailable ? "Unavailable" : needsCustomization ? "Customise" : <><span className="sm:hidden">Add</span><span className="hidden sm:inline">Add to bag</span></>}
           </button>
         </div>
       </div>

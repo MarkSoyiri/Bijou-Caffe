@@ -12,9 +12,10 @@ import { useUiStore } from "@/stores/ui-store";
 import { apiFetch } from "@/lib/api";
 
 const links = [
-  { href: "/", label: "Home" },
+  { href: "/?home=1", label: "Home" },
   { href: "/menu", label: "Menu" },
   { href: "/signature", label: "Signature" },
+  { href: "/orders", label: "Orders" },
   { href: "/contact", label: "Contact" },
 ];
 
@@ -83,10 +84,10 @@ export function StorefrontNav() {
 
   return (
     <>
-      <header className={`fixed inset-x-0 top-0 z-50 border-b transition-all duration-300 ease-editorial ${shell}`}>
+      <header className={`fixed inset-x-0 top-0 z-50 border-b pt-[env(safe-area-inset-top,0px)] transition-all duration-300 ease-editorial ${shell}`}>
         <div className="container-bijou">
           <div className="flex h-[72px] items-center justify-between gap-6 sm:h-20">
-            <Link href="/" className="group flex shrink-0 items-center" aria-label="BIJOU home">
+            <Link href="/?home=1" className="group flex shrink-0 items-center select-none" aria-label="BIJOU home">
               <Image
                 src={onDarkHero ? "/assets/bjlogowhite.png" : "/assets/bjlogoblack.png"}
                 alt="BIJOU"
@@ -131,7 +132,7 @@ export function StorefrontNav() {
               <button
                 type="button"
                 onClick={openCart}
-                className={`relative inline-flex h-11 items-center gap-2 rounded-full px-5 text-[12px] font-semibold transition ${cartBtn}`}
+                className={`relative inline-flex h-11 select-none items-center gap-2 rounded-full px-5 text-[12px] font-semibold transition active:scale-[0.98] [touch-action:manipulation] ${cartBtn}`}
                 aria-label={`Open bag${count > 0 ? `, ${count} items` : ""}`}
               >
                 <ShoppingBag size={16} strokeWidth={1.8} />
@@ -147,7 +148,7 @@ export function StorefrontNav() {
 
               <button
                 type="button"
-                className={`inline-flex h-11 w-11 items-center justify-center rounded-full border transition md:hidden ${iconBtn}`}
+                className={`inline-flex h-11 w-11 select-none items-center justify-center rounded-full border transition active:scale-[0.97] [touch-action:manipulation] md:hidden ${iconBtn}`}
                 onClick={() => setOpen(true)}
                 aria-label="Open menu"
                 aria-expanded={open}
@@ -168,8 +169,8 @@ export function StorefrontNav() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
           >
-            <div className="flex h-[72px] items-center justify-between px-5">
-              <Link href="/" onClick={() => setOpen(false)} className="flex items-center" aria-label="BIJOU home">
+            <div className="flex h-[72px] items-center justify-between px-5 pt-[env(safe-area-inset-top,0px)] box-content">
+              <Link href="/?home=1" onClick={() => setOpen(false)} className="flex items-center" aria-label="BIJOU home">
                 <Image
                   src="/assets/bjlogowhite.png"
                   alt="BIJOU"
@@ -188,7 +189,7 @@ export function StorefrontNav() {
               </button>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between overflow-y-auto px-5 pb-8 pt-6">
+            <div className="flex flex-1 flex-col justify-between overflow-y-auto px-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-6">
               <nav className="flex flex-col" aria-label="Mobile primary">
                 {links.map((link, index) => {
                   const active = isActive(pathname, link.href);

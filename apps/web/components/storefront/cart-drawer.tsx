@@ -67,7 +67,7 @@ export function CartDrawer() {
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white shadow-lift sm:rounded-l-[2rem]"
+            className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-white pt-[env(safe-area-inset-top,0px)] shadow-lift sm:rounded-l-[2rem]"
           >
             <div className="flex items-center justify-between border-b border-brand-black/10 px-5 py-5 sm:px-6">
               <div>
@@ -83,7 +83,7 @@ export function CartDrawer() {
                 ref={closeRef}
                 type="button"
                 onClick={close}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-brand-black/10 text-brand-black transition hover:bg-brand-black hover:text-white"
+                className="flex h-10 w-10 select-none items-center justify-center rounded-full border border-brand-black/10 text-brand-black transition active:scale-[0.97] hover:bg-brand-black hover:text-white [touch-action:manipulation]"
                 aria-label="Close bag"
               >
                 <X size={17} />
@@ -165,7 +165,7 @@ export function CartDrawer() {
                   ))}
                 </div>
 
-                <div className="border-t border-brand-black/10 bg-white px-5 pb-6 pt-5 sm:px-6">
+                <div className="border-t border-brand-black/10 bg-white px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] pt-5 sm:px-6">
                   {discountTotal > 0 && (
                     <div className="mb-1 flex items-center justify-between text-sm text-accent">
                       <span>Discount</span>
