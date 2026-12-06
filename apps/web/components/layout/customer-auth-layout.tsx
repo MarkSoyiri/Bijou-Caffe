@@ -1,7 +1,7 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Lock } from "lucide-react";
 
 interface CustomerAuthLayoutProps {
   title: string;
@@ -59,7 +59,7 @@ export function CustomerAuthLayout({ title, subtitle, eyebrow = "Welcome to BIJO
           <div className="w-full max-w-[460px]">
             <div className="rounded-[2rem] bg-white px-6 py-5 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.45)] sm:px-9 sm:py-7">
               <div className="mb-4 text-center">
-                <Link href="/" className="inline-flex items-center" aria-label="BIJOU home">
+                <Link href="/menu" className="inline-flex items-center" aria-label="Go to menu">
                   <Image
                     src="/assets/bjlogoblack.png"
                     alt="BIJOU"
@@ -69,7 +69,7 @@ export function CustomerAuthLayout({ title, subtitle, eyebrow = "Welcome to BIJO
                     className="h-[104px] w-[104px] object-contain sm:h-[120px] sm:w-[120px]"
                   />
                 </Link>
-                <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{eyebrow}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-accent">{eyebrow}</p>
                 <h1 className="mt-2 font-display text-[clamp(2rem,4.2vw,3rem)] leading-[0.92] tracking-[0.01em] text-brand-black">{title}</h1>
                 {subtitle && <p className="mx-auto mt-2 max-w-sm text-[14px] leading-6 text-muted">{subtitle}</p>}
               </div>
@@ -77,12 +77,12 @@ export function CustomerAuthLayout({ title, subtitle, eyebrow = "Welcome to BIJO
               {children}
             </div>
 
-            <p className="mt-6 text-center text-[11px] font-medium tracking-[0.04em] text-white/75">
-              Secure sign in · Bijou Caffe
-            </p>
+            <p className="mt-6 flex items-center justify-center gap-1.5 text-[11px] font-medium tracking-[0.04em] text-white/75"><Lock size={12} /> Encrypted <span aria-hidden="true">·</span> Bijou Caffe</p>
           </div>
         </main>
       </div>
     </div>
   );
 }
+
+

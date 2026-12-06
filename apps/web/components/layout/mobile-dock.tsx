@@ -42,7 +42,7 @@ export function MobileDock() {
             </>
           );
           const className = `flex min-w-0 flex-1 select-none flex-col items-center gap-1 rounded-full px-3 py-2 transition duration-200 active:scale-[0.97] [touch-action:manipulation] ${
-            active ? "bg-white/10 text-white" : "text-white/65 hover:text-white"
+            active ? "bg-white/15 text-white" : "text-white/65 hover:text-white"
           }`;
           return isBag ? (
             <button key={href} type="button" onClick={openCart} className={className} aria-label={`Bag${count > 0 ? `, ${count} items` : ""}`}>

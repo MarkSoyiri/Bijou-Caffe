@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -87,7 +87,7 @@ export function StorefrontNav() {
       <header className={`fixed inset-x-0 top-0 z-50 border-b pt-[env(safe-area-inset-top,0px)] transition-all duration-300 ease-editorial ${shell}`}>
         <div className="container-bijou">
           <div className="flex h-[72px] items-center justify-between gap-6 sm:h-20">
-            <Link href="/?home=1" className="group flex shrink-0 items-center select-none" aria-label="BIJOU home">
+            <Link href="/menu" className="group flex shrink-0 items-center select-none" aria-label="Go to menu">
               <Image
                 src={onDarkHero ? "/assets/bjlogowhite.png" : "/assets/bjlogoblack.png"}
                 alt="BIJOU"
@@ -170,7 +170,7 @@ export function StorefrontNav() {
             transition={{ duration: 0.25 }}
           >
             <div className="flex h-[72px] items-center justify-between px-5 pt-[env(safe-area-inset-top,0px)] box-content">
-              <Link href="/?home=1" onClick={() => setOpen(false)} className="flex items-center" aria-label="BIJOU home">
+              <Link href="/menu" onClick={() => setOpen(false)} className="flex items-center" aria-label="Go to menu">
                 <Image
                   src="/assets/bjlogowhite.png"
                   alt="BIJOU"
@@ -254,3 +254,4 @@ export function StorefrontNav() {
     </>
   );
 }
+

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+
 import { CustomerAuthLayout } from "@/components/layout/customer-auth-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,13 @@ export default function LoginPage() {
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
   const [nextPath, setNextPath] = useState<string | null>(null);
   const nextPathRef = useRef<string | null>(null);
+  const routerRef = useRef(router);
+  const pushRef = useRef(push);
+
+  useEffect(() => {
+    routerRef.current = router;
+    pushRef.current = push;
+  }, [router, push]);
 
   useEffect(() => {
     const n = safeNextPath(new URLSearchParams(window.location.search).get("next"));
@@ -43,10 +50,11 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (!googleClientId || !googleBtnRef.current) return;
+    let cancelled = false;
 
     function handleGoogleCredential(response: any) {
       const credential = response?.credential;
-      if (!credential) return;
+      if (!credential || cancelled) return;
       setError(null);
       setLoading(true);
       apiFetch<{ user: { role: string } }>("/auth/google", {
@@ -54,43 +62,57 @@ export default function LoginPage() {
         body: JSON.stringify({ credential }),
       })
         .then((data) => {
-          push("Signed in successfully", "success");
+          if (cancelled) return;
+          pushRef.current("Signed in successfully", "success");
           const role = data.user.role;
           const dest = nextPathRef.current;
-          if (dest && role === "CUSTOMER") { router.push(dest); return; }
-          if (role === "RIDER") router.push("/rider/dashboard");
-          else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") router.push("/admin/dashboard");
-          else router.push(dest || "/account");
+          if (dest && role === "CUSTOMER") { routerRef.current.push(dest); return; }
+          if (role === "RIDER") routerRef.current.push("/rider/dashboard");
+          else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") routerRef.current.push("/admin/dashboard");
+          else routerRef.current.push(dest || "/account");
         })
         .catch((err) => {
+          if (cancelled) return;
           setError(err instanceof ApiClientError ? err.message : "Google sign-in failed");
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
     }
 
     function initGoogle() {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
-        callback: handleGoogleCredential,
-      });
-      googleBtnRef.current.innerHTML = "";
-      const btnWidth = Math.min(340, Math.floor((googleBtnRef.current.parentElement?.clientWidth || 340)));
-      window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: "outline",
-        size: "large",
-        shape: "pill",
-        width: btnWidth,
-        text: "continue_with",
-      });
-      setGoogleReady(true);
+      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
+      try {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: handleGoogleCredential,
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        googleBtnRef.current.innerHTML = "";
+        const btnWidth = Math.min(340, Math.floor((googleBtnRef.current.parentElement?.clientWidth || 340)));
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          shape: "pill",
+          width: btnWidth,
+          text: "continue_with",
+        });
+        setGoogleReady(true);
+      } catch {
+        // Keep the form usable; user can still sign in with email/password.
+        setGoogleReady(false);
+      }
     }
 
     const existing = document.querySelector('script[data-google-gsi="true"]') as HTMLScriptElement | null;
     if (existing) {
       if (window.google?.accounts?.id) initGoogle();
       else existing.addEventListener("load", initGoogle);
-      return () => existing.removeEventListener("load", initGoogle);
+      return () => {
+        cancelled = true;
+        existing.removeEventListener("load", initGoogle);
+      };
     }
 
     const script = document.createElement("script");
@@ -101,9 +123,10 @@ export default function LoginPage() {
     script.onload = initGoogle;
     document.head.appendChild(script);
     return () => {
+      cancelled = true;
       script.onload = null;
     };
-  }, [googleClientId, push, router]);
+  }, [googleClientId]);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -178,7 +201,7 @@ export default function LoginPage() {
           className="w-full !rounded-xl !bg-brand-black text-white !shadow-[0_16px_36px_-18px_rgba(8,8,8,0.45)] hover:!bg-accent"
           disabled={loading}
         >
-          {loading ? "Signing in..." : "Sign In"} {!loading && <ArrowRight size={16} />}
+          {loading ? "Signing in..." : "Sign In"}
         </Button>
       </form>
 
