@@ -96,7 +96,7 @@ function Row({
   return <button type="button" onClick={onClick} className={className}>{content}</button>;
 }
 
-export function AccountPageClient() {
+export default function AccountPageClient() {
   const router = useRouter();
   const [user, setUser] = useState<UserAccount | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);

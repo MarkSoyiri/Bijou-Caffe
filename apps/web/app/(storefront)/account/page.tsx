@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountPageClient } from "@/components/storefront/account-page-client";
+import AccountPageClient from "@/components/storefront/account-page-client";
 
 export const metadata: Metadata = {
   title: "Account",
