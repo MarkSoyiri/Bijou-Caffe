@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 
 export const dynamic = "force-dynamic";
 
-const AccountPageClient = dynamic(() => import("@/components/storefront/account-page-client"), {
+const AccountPageClient = nextDynamic(() => import("@/components/storefront/account-page-client"), {
   ssr: false,
   loading: () => null,
 });
