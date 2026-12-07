@@ -1,12 +1,7 @@
 import type { Metadata } from "next";
-import nextDynamic from "next/dynamic";
+import { AccountPageDynamic } from "@/components/storefront/account-page-dynamic";
 
 export const dynamic = "force-dynamic";
-
-const AccountPageClient = nextDynamic(() => import("@/components/storefront/account-page-client"), {
-  ssr: false,
-  loading: () => null,
-});
 
 export const metadata: Metadata = {
   title: "Account",
@@ -15,5 +10,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountPage() {
-  return <AccountPageClient />;
+  return <AccountPageDynamic />;
 }
