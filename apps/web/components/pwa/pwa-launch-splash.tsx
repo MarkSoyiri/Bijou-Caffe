@@ -122,17 +122,21 @@ export function PwaLaunchSplash() {
         pointerEvents: exiting ? "none" : "auto",
       }}
       initial={{ opacity: 1 }}
-      animate={exiting ? { opacity: 0, scale: reduceMotion ? 1 : 0.92 } : { opacity: 1, scale: 1 }}
-      transition={{ duration: reduceMotion ? 0.15 : 0.55, ease: [0.22, 1, 0.36, 1] }}
+      animate={exiting ? { opacity: 0, scale: reduceMotion ? 1 : 0.82 } : { opacity: 1, scale: 1 }}
+      transition={{ duration: reduceMotion ? 0.15 : 0.62, ease: [0.22, 1, 0.36, 1] }}
       onAnimationComplete={() => {
         if (!exiting) return;
         setVisible(false);
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = previousOverflow === "hidden" ? "" : previousOverflow;
+        document.body.style.overflow = "";
       }}
       aria-hidden="true"
     >
-      <div className="relative h-[100dvh] w-screen">
+      <motion.div
+        className="relative h-[100dvh] w-screen"
+        initial={{ scale: reduceMotion ? 1 : 1.12 }}
+        animate={{ scale: 1 }}
+        transition={{ duration: reduceMotion ? 0 : 1.8, ease: [0.22, 1, 0.36, 1] }}
+      >
         {/* Mobile portrait: cover to fill; desktop/wide: contain to avoid cropping artwork */}
         <Image
           src="/pwa-splash.jpg"
@@ -143,7 +147,7 @@ export function PwaLaunchSplash() {
           sizes="100vw"
           className="object-cover object-center md:object-contain"
         />
-      </div>
+      </motion.div>
     </motion.div>
   );
 }
