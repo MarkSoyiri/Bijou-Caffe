@@ -19,6 +19,9 @@ declare global {
 function safeNextPath(value: string | null) {
   if (!value) return null;
   if (!value.startsWith("/") || value.startsWith("//")) return null;
+  // Some browsers normalise "/\evil.com" to "//evil.com"; reject backslashes
+  // and control characters so `next` can never leave the site.
+  if (/[\\\u0000-\u001F\u007F]/.test(value)) return null;
   return value;
 }
 

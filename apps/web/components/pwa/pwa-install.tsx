@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, RefreshCw, X } from "lucide-react";
 
 type BeforeInstallPromptEvent = Event & {
@@ -14,6 +14,7 @@ export function PwaInstall() {
   const [installed, setInstalled] = useState(false);
   const [updateReady, setUpdateReady] = useState<ServiceWorker | null>(null);
   const [updating, setUpdating] = useState(false);
+  const applyingUpdateRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -22,7 +23,18 @@ export function PwaInstall() {
     if (isStandalone) setInstalled(true);
 
     let refreshing = false;
-    if ("serviceWorker" in navigator) {
+    let cleanupRegistration: (() => void) | undefined;
+    // Only reload in response to a controller change that we triggered by
+    // applying an update. The first service-worker activation also claims the
+    // page (controllerchange), and reloading there would throw away forms.
+    const onControllerChange = () => {
+      if (!applyingUpdateRef.current || refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+    const hasServiceWorker = "serviceWorker" in navigator;
+    if (hasServiceWorker) {
+      navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
       navigator.serviceWorker.register("/sw.js").then((reg) => {
         const checkForUpdate = () => { reg.update().catch(() => {}); };
         checkForUpdate();
@@ -54,13 +66,7 @@ export function PwaInstall() {
           watchInstalling(reg.installing);
         });
 
-        navigator.serviceWorker.addEventListener("controllerchange", () => {
-          if (refreshing) return;
-          refreshing = true;
-          window.location.reload();
-        });
-
-        return () => {
+        cleanupRegistration = () => {
           window.clearInterval(interval);
           window.removeEventListener("focus", checkForUpdate);
           document.removeEventListener("visibilitychange", onVisible);
@@ -76,6 +82,8 @@ export function PwaInstall() {
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      cleanupRegistration?.();
+      if (hasServiceWorker) navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -91,6 +99,7 @@ export function PwaInstall() {
   function applyUpdate() {
     if (updating) return;
     setUpdating(true);
+    applyingUpdateRef.current = true;
     try {
       sessionStorage.removeItem("bijou-sw-refreshed");
     } catch {}

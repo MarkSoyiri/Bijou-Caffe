@@ -220,7 +220,7 @@ export function OrdersPageClient() {
           <OrderSkeleton />
         ) : error ? (
           <div className="rounded-[1.25rem] border border-line bg-paper px-5 py-10 text-center shadow-soft">
-            <p className="font-display text-2xl text-ink">Couldn't load orders</p>
+            <p className="font-display text-2xl text-ink">Couldn&apos;t load orders</p>
             <p className="mt-2 text-[13px] text-espresso/60">{error}</p>
             <button type="button" onClick={() => void loadOrders()} className="mt-4 inline-flex items-center gap-2 rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light transition hover:bg-forest-deep active:scale-[0.98] [touch-action:manipulation]">
               <RotateCcw size={14} /> Try again

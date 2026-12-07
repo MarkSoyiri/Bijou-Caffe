@@ -43,8 +43,6 @@ export function PwaLaunchSplash() {
     let cancelled = false;
     let readyFired = false;
     let minElapsed = false;
-    let minTimer: number | undefined;
-    let hardTimer: number | undefined;
 
     const tryExit = () => {
       if (!cancelled && readyFired && minElapsed) setExiting(true);
@@ -57,13 +55,13 @@ export function PwaLaunchSplash() {
       requestAnimationFrame(() => requestAnimationFrame(tryExit));
     };
 
-    minTimer = window.setTimeout(() => {
+    const minTimer = window.setTimeout(() => {
       minElapsed = true;
       tryExit();
     }, 1600);
 
     // Never hold the user hostage if `load` never fires.
-    hardTimer = window.setTimeout(() => {
+    const hardTimer = window.setTimeout(() => {
       if (!cancelled) setExiting(true);
     }, 3200);
 

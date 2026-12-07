@@ -69,13 +69,24 @@ export const useCartStore = create<CartState>()(
         set({ items: get().items.map((i) => (i.key === key ? { ...i, quantity } : i)) });
       },
       updateItem: (key, patch) => {
-        set({
-          items: get().items.map((i) => {
-            if (i.key !== key) return i;
-            const next = { ...i, ...patch };
-            const nextKey = cartItemKey(next.productId, next.selections, next.specialInstructions);
-            return { ...next, key: nextKey };
-          }),
+        set((state) => {
+          const current = state.items.find((i) => i.key === key);
+          if (!current) return { items: state.items };
+          const next = { ...current, ...patch };
+          const nextKey = cartItemKey(next.productId, next.selections, next.specialInstructions);
+          // If the edit makes this line identical to another cart line, merge
+          // quantities instead of leaving two items with the same key.
+          const duplicate = nextKey !== key ? state.items.find((i) => i.key === nextKey) : undefined;
+          if (duplicate) {
+            return {
+              items: state.items
+                .filter((i) => i.key !== key)
+                .map((i) => (i.key === nextKey ? { ...i, quantity: i.quantity + next.quantity } : i)),
+            };
+          }
+          return {
+            items: state.items.map((i) => (i.key === key ? { ...next, key: nextKey } : i)),
+          };
         });
       },
       clear: () => set({ items: [] }),

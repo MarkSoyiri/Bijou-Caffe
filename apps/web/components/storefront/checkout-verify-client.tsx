@@ -145,7 +145,7 @@ export function CheckoutVerifyClient() {
 
         {canRetry && (
           <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
-            <p className="text-sm text-espresso/80">Your payment wasn't completed. Your order is still saved, and you can try again.</p>
+            <p className="text-sm text-espresso/80">Your payment wasn&apos;t completed. Your order is still saved, and you can try again.</p>
             {showPhonePrompt && (
               <div className="mt-3">
                 <label className="block text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/50">Phone number used for this order</label>

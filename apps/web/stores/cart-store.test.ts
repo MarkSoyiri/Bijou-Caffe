@@ -60,4 +60,19 @@ describe("cart store", () => {
     const parsed = JSON.parse(raw);
     expect(parsed.state.items).toHaveLength(1);
   });
+
+  it("merges lines that become identical after an edit", () => {
+    useCartStore.getState().addItem(baseItem);
+    useCartStore.getState().addItem({
+      ...baseItem,
+      selections: [{ groupId: "g1", groupName: "Size", optionId: "l", optionLabel: "Large", priceDeltaPesewas: 500 }],
+    });
+    const [plain, customized] = useCartStore.getState().items;
+    useCartStore.getState().updateQuantity(plain.key, 2);
+    // Removing the customization makes the second line identical to the first.
+    useCartStore.getState().updateItem(customized.key, { selections: [] });
+    const items = useCartStore.getState().items;
+    expect(items).toHaveLength(1);
+    expect(items[0].quantity).toBe(3);
+  });
 });

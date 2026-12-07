@@ -1889,3 +1889,94 @@ Production architecture note: the web app and API are deployed as separate proje
 - **Splash storage semantics**: the splash uses `sessionStorage` (once per app launch). Switching to `localStorage` would make it show only on the very first launch ever.
 - **Unrelated uncommitted work**: `apps/web/app/admin/(portal)/staff/page.tsx` was left untouched during this pass.
 - **Legacy report encoding artifacts (partially cleaned)**: em dashes and cedi signs in older sections were repaired in this pass, but a few words still have missing leading letters from control-character escapes (for example `pprovalStatus`, `equirePermission`). Content in this Phase 9 section is written with clean UTF-8.
+---
+# Phase 10 - Final QA, Security Hardening & Production Readiness Audit (2026-03-24)
+
+## Scope
+- Re-verified repo state (web root + API nested at pps/api), current branch/working tree (excluding user-owned pps/web/app/admin/(portal)/staff/page.tsx), and recent commits (6bda56).
+- Audited API routes, order/checkout/payment flows, auth/session + Google sign-in path, RBAC (admin/kitchen/rider/delivery roles), uploads/media serving model, settings availability enforcement, promo validation, PWA/splash/service worker/install behavior, web API proxy, and shared schemas/constants.
+- Implemented targeted fixes for verified issues (no broad redesign). Ran pnpm typecheck, pnpm test, pnpm build, pnpm lint, and added/updated automated tests where practical.
+
+## Verification Commands (executed)
+- pnpm typecheck (repo root): PASS (@bijou/shared, @bijou/api, @bijou/web).
+- pnpm test (repo root): PASS. API: 7 files, 51 tests passed (includes new pps/api/src/test/orders-security.test.ts). Web: 1 file, 6 tests passed (stores/cart-store.test.ts).
+- pnpm build (repo root, after stopping 
+ext dev): PASS (Next build completed; /forgot-password included).
+- pnpm lint (repo root): FAIL (reported below). Not hidden/suppressed.
+
+## Findings (categorized)
+
+### CRITICAL
+- None confirmed after fixes below. Previously observed risks addressed: checkout now enforces server-side availability/closure/delivery+pickup toggles; anonymous payment verify no longer leaks customer PII; webhook route no longer throttled by general IP limiter in a way that could drop legitimate provider bursts; promo validation no longer crashes on product availability field.
+
+### HIGH
+- **Password reset / recovery not implemented (no provider).** No email/SMS delivery provider exists in repo (no Nodemailer/SendGrid/Resend/Twilio usage). **Mitigation:** added pps/web/app/(auth)/forgot-password/page.tsx with honest guidance to contact support (no fake reset flow). This remains an outstanding product/security gap until a verified provider + secure token flow is added.
+- **Webhook rate limiting:** general limiter skipped for /api/v1/payments/webhook (pps/api/src/app.ts) to reduce risk of dropped Paystack events under burst; Paystack signature verification still required. (Fixed.)
+- **Payment verify PII exposure:** unauthenticated/stranger callers to GET /api/v1/orders/verify previously received full customer/delivery/internal notes/payment attempt context. **Fixed:** sanitized response for non-owners (pps/api/src/modules/orders/order.controller.ts).
+
+### MEDIUM
+- **Checkout availability not enforced server-side:** storefront could be bypassed by direct API calls. **Fixed:** createCheckout now reads BusinessSettings.operations and rejects when 	emporaryClosure true, cceptingOrders false, or delivery/pickup disabled for the chosen fulfilment (pps/api/src/modules/orders/order.service.ts).
+- **Promotions validate crashed:** priceItemsForPromotion checked product.available (does not exist on Product model) → /promotions/validate error for real products. **Fixed:** uses isArchived and vailability !== \"AVAILABLE\" (pps/api/src/modules/promotions/promotion.service.ts). Promo tests updated to authenticate (validate requires session in practice for customer flows) and checkout tests use authenticated agents.
+- **Open redirect hardening:** login/register 
+ext parameter now rejects backslashes/control chars in addition to protocol-relative paths (pps/web/app/(auth)/login/page.tsx, egister/page.tsx).
+- **PWA update reload behavior:** controllerchange could reload on first activation in some flows; now reload only when an in-app update was explicitly applied (pps/web/components/pwa/pwa-install.tsx). Added cleanup for registration listeners/intervals.
+- **Dashboard analytics window:** daily revenue/orders used oldest 14 days in range sort order; changed to last 14 days then sorted ascending for charts (pps/api/src/modules/orders/order.service.ts).
+- **Cart merge bug:** editing a cart line to match another line could leave duplicate-key-like collisions; updateItem now merges quantities when keys collide (pps/web/stores/cart-store.ts) + regression test.
+- **Lint debt (not fixed in bulk):** pnpm lint reports **257 errors** (252 @typescript-eslint/no-explicit-any, 3 prefer-const, 2 eact/no-unescaped-entities) plus warnings. I fixed the 3 prefer-const and 2 unescaped-entity errors I introduced/found in touched files; remaining ny is widespread pre-existing debt. **Recommendation:** schedule a typed-refactor pass; do not disable rules globally.
+
+### LOW
+- pps/web/next.config.ts sets eslint.ignoreDuringBuilds: true (pre-existing) — lint still runs separately in CI/local and currently fails on ny debt.
+- Rider/admin UI contains many ny types and some hook deps warnings (documented by lint output); no runtime defect proven in this audit.
+- supadatagh.shop was previously noted to serve another app’s SW (/buy) — **still unverified** in this pass (no DNS change performed).
+
+## Fixes applied (key files)
+- pps/api/src/app.ts — webhook limiter skip.
+- pps/api/src/modules/orders/order.controller.ts — sanitizeVerifiedOrder, verify uses owner-aware sanitization.
+- pps/api/src/modules/orders/order.service.ts — checkout ops/closure/delivery+pickup enforcement; dashboard 14-day window ordering.
+- pps/api/src/modules/promotions/promotion.service.ts — product availability check fix.
+- pps/api/src/test/orders-security.test.ts — new security/lifecycle tests (checkout auth, closure, delivery-off, verify PII, transitions/role limits, bad webhook sig).
+- pps/api/src/test/promotions.test.ts, pps/api/src/test/auth-rbac.test.ts, pps/api/src/test/experiences.test.ts — repaired tests for current behavior/contracts.
+- pps/web/stores/cart-store.ts, pps/web/stores/cart-store.test.ts — merge-on-edit + test.
+- pps/web/components/pwa/pwa-install.tsx — controller change handling + cleanup.
+- pps/web/components/pwa/pwa-launch-splash.tsx, pps/web/app/admin/(portal)/dispatch/page.tsx — lint prefer-const.
+- pps/web/components/storefront/checkout-verify-client.tsx, pps/web/components/storefront/orders-page-client.tsx — unescaped apostrophes.
+- pps/web/app/(auth)/login/page.tsx, pps/web/app/(auth)/register/page.tsx — hardened safeNextPath.
+- pps/web/app/(auth)/forgot-password/page.tsx — new honest password-help page.
+
+## Tests (final)
+- API (pnpm --filter @bijou/api test / root pnpm test API part): **51 passed / 0 failed** (7 test files), including orders-security.test.ts.
+- Web (pnpm --filter @bijou/web test): **6 passed / 0 failed**.
+
+## Build / Typecheck / Lint (final)
+- pnpm typecheck: **PASS** (shared, api, web).
+- pnpm build: **PASS** (web build succeeded; includes /forgot-password).
+- pnpm lint: **FAIL** — 257 errors (252 
+o-explicit-any, 3 prefer-const, 2 
+o-unescaped-entities) plus warnings. Non-ny issues were addressed where touched; remaining are documented debt.
+
+## Manual QA checklist (recommended, not fully automated here)
+- Checkout: guest blocked (401), authenticated success path, temporary closure → 409, delivery disabled → 400, pickup disabled → 400.
+- Payments: verify page with/without session (PII hidden when not owner); retry flow still uses existing endpoints.
+- Webhook: send invalid signature → 400 (covered by test); production should use real Paystack secret + PAYSTACK_WEBHOOK_SECRET alignment.
+- Orders: status transitions enforced (admin/kitchen/rider roles) — covered in API tests for core paths.
+- PWA: install prompt, update banner flow (apply update reloads only on user action), splash appears once per launch in standalone (sessionStorage) — spot-check on device.
+- Auth: login/register 
+ext with //evil, /\evil, control chars rejected (redirects to safe defaults).
+
+## Security notes (observed)
+- JWT removed from active auth; session cookies httpOnly, sameSite/secure controlled by env (pps/api/src/config/env.ts, auth service). Production must set COOKIE_SECURE=true, strong SESSION_SECRET (>=32). CORS allowlist enforced.
+- Rate limits: general + stricter auth limiter; webhook path excluded from general limiter (documented above).
+- Avoid logging secrets/tokens; existing middleware/logger patterns appear intact.
+
+## Deployment recommendations (do not change production without need)
+- Keep separate web/API deployments and same-origin /api/v1 proxy on web.
+- Ensure API env: MONGODB_URI, SESSION_SECRET, CORS_ORIGINS, APP_BASE_URL, Paystack keys, COOKIE_SECURE=true in production.
+- Ensure web env: NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_API_URL as appropriate, API_PROXY_TARGET if overriding upstream, Google/Paystack public keys.
+- Before deploy: run pnpm typecheck && pnpm test && pnpm build in CI; treat lint ny debt separately (do not block on mass refactor unless policy requires).
+- Password reset: do **not** claim “production-ready auth recovery” until a real email/SMS provider and secure token lifecycle are implemented and tested.
+
+## Remaining known gaps / tech debt
+- No email/SMS provider → password reset/help is manual only (HIGH).
+- Widespread TypeScript ny in web/admin/rider components and some API modules (MEDIUM debt).
+- supadatagh.shop SW/domain mapping unclear (verify DNS/Vercel project mapping).
+- API build logs showed advisory typecheck warnings in some Vercel environments previously; local 	sc passes (monitor Vercel logs).

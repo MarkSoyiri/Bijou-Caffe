@@ -71,7 +71,7 @@ export default function AdminDispatchPage() {
   async function intervene(deliveryId:string, action:string) {
     const reason = window.prompt("Reason (required for interventions):") || "";
     if(!reason.trim()) { push("Reason is required","error"); return; }
-    let body:any = { action, reason };
+    const body:any = { action, reason };
     if(action==="reassign") {
       const rid = window.prompt("Enter rider ID to reassign to:") || "";
       if(!rid.trim()) return;
