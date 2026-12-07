@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -85,8 +85,7 @@ function toPayload(f: any) {
 async function uploadImage(file: File) {
   const fd = new FormData();
   fd.append("file", file);
-  const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
-  const res = await fetch(`${base}/admin/media/upload`, { method: "POST", body: fd, credentials: "include" });
+  const res = await fetch(apiUrl("/admin/media/upload"), { method: "POST", body: fd, credentials: "include" });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.ok) throw new Error(data?.error?.message || "Upload failed");
   return data.data?.url || data.data?.file?.url || data.data?.path || "";

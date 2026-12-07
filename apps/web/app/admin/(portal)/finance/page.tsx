@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiUrl } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
@@ -137,11 +137,10 @@ export default function AdminFinancePage() {
   }
 
   async function exportReport(type: string, format: "csv" | "xlsx") {
-    const base = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
     const p = new URLSearchParams({ range, type, format });
     if (range === "custom") { if (from) p.set("from", from); if (to) p.set("to", to); }
     try {
-      const res = await fetch(`${base}/admin/finance/export?${p.toString()}`, { credentials: "include" });
+      const res = await fetch(apiUrl(`/admin/finance/export?${p.toString()}`), { credentials: "include" });
       if (!res.ok) throw new Error("Export failed");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);

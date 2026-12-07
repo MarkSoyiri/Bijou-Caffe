@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Loader2, Plus, Save, Trash2, Eye, EyeOff, Archive } from "lucide-react";
-import { apiFetch, ApiClientError } from "@/lib/api";
+import { apiFetch, apiUrl, ApiClientError } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,10 +32,9 @@ function slugify(v: string) {
 }
 
 async function uploadFile(file: File) {
-  const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
   const fd = new FormData();
   fd.append("file", file);
-  const res = await fetch(`${API_URL}/admin/media/upload`, { method: "POST", body: fd, credentials: "include" });
+  const res = await fetch(apiUrl("/admin/media/upload"), { method: "POST", body: fd, credentials: "include" });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.ok) throw new ApiClientError(res.status, data?.error?.code ?? "UPLOAD_FAILED", data?.error?.message ?? "Upload failed", data?.error?.details);
   return data.data.media as { url: string; kind: "image" | "video" };
