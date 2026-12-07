@@ -66,10 +66,11 @@ export default function LoginPage() {
           pushRef.current("Signed in successfully", "success");
           const role = data.user.role;
           const dest = nextPathRef.current;
-          if (dest && role === "CUSTOMER") { routerRef.current.push(dest); return; }
-          if (role === "RIDER") routerRef.current.push("/rider/dashboard");
-          else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") routerRef.current.push("/admin/dashboard");
-          else routerRef.current.push(dest || "/account");
+          let target = dest || "/account";
+          if (dest && role === "CUSTOMER") target = dest;
+          else if (role === "RIDER") target = "/rider/dashboard";
+          else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") target = "/admin/dashboard";
+          window.location.assign(target);
         })
         .catch((err) => {
           if (cancelled) return;
@@ -139,10 +140,11 @@ export default function LoginPage() {
       });
       push("Signed in successfully", "success");
       const role = data.user.role;
-      if (nextPath && role === "CUSTOMER") { router.push(nextPath); return; }
-      if (role === "RIDER") router.push("/rider/dashboard");
-      else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") router.push("/admin/dashboard");
-      else router.push(nextPath || "/account");
+      let target = nextPath || "/account";
+      if (nextPath && role === "CUSTOMER") target = nextPath;
+      else if (role === "RIDER") target = "/rider/dashboard";
+      else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") target = "/admin/dashboard";
+      window.location.assign(target);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Login failed");
     } finally {
