@@ -156,8 +156,8 @@ export default function AccountPageClient() {
           <p className="mt-1.5 text-[13px] leading-6 text-espresso/60">Sign in to manage your orders and details.</p>
         </div>
 
-        <div className="rounded-[1.5rem] border border-[#dbe7d3] bg-gradient-to-br from-[#f7faf4] to-[#e7f0df] p-6 shadow-soft">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-white text-forest shadow-sm">
+        <div className="rounded-[1.5rem] border border-line bg-paper p-6 shadow-soft">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-cream text-forest">
             <UserRound size={24} />
           </div>
           <h2 className="mt-4 font-display text-3xl text-ink">Welcome to Bijou</h2>
@@ -174,11 +174,11 @@ export default function AccountPageClient() {
           </div>
         </div>
 
-        <div className="mt-4 overflow-hidden rounded-[1.25rem] border border-[#e7dfd0] bg-gradient-to-br from-[#fdfaf4] to-[#f6eedf]">
-          <div className="bg-forest px-4 py-3">
+        <div className="mt-4 overflow-hidden rounded-[1.25rem] border border-line bg-paper">
+          <div className="bg-ink px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">Explore</p>
           </div>
-          <div className="divide-y divide-[#e7dfd0]/70 border-t border-[#e7dfd0]/70">
+          <div className="divide-y divide-line/40 border-t border-line/40">
             <Row href="/menu" icon={ShoppingBag} label="Browse menu" hint="Order your favourites" iconClassName="bg-[#eef5ea] text-forest" />
             <Row href="/contact" icon={Headphones} label="Contact Bijou" hint="Get help or ask a question" iconClassName="bg-[#f3e6cf] text-[#8a6430]" />
           </div>
@@ -200,9 +200,9 @@ export default function AccountPageClient() {
         <p className="mt-1.5 text-[13px] leading-6 text-espresso/60">Hi {firstName}, manage your profile and orders.</p>
       </div>
 
-      <section className="rounded-[1.5rem] border border-[#cfe0c4] bg-gradient-to-br from-[#f7faf4] via-[#eff6e9] to-[#e2eeda] p-5 shadow-soft">
+      <section className="rounded-[1.5rem] border border-[#dbe7d3] bg-[#f7faf4] p-5 shadow-soft">
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-forest font-display text-2xl text-cream-light shadow-[0_8px_18px_rgba(102,139,83,0.35)]">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-ink font-display text-2xl text-cream-light shadow-[0_8px_18px_rgba(8,8,8,0.28)]">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
@@ -216,12 +216,12 @@ export default function AccountPageClient() {
 
 
       <div className="mt-4 space-y-4">
-        <section className="overflow-hidden rounded-[1.25rem] border border-[#dbe7d3] bg-gradient-to-br from-[#f7faf4] to-[#e9f1e2]">
-          <div className="bg-forest px-4 py-3">
+        <section className="overflow-hidden rounded-[1.25rem] border border-[#e2e4dc] bg-gradient-to-br from-[#fcfcfa] to-[#eef0e8]">
+          <div className="bg-ink px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">My Activity</p>
           </div>
-          <div className="divide-y divide-[#dbe7d3]/80 border-t border-[#dbe7d3]/80">
-            <Row href="/orders" icon={Package} label="My Orders" hint="View order history and details" iconClassName="bg-white text-forest shadow-sm" />
+          <div className="divide-y divide-[#e2e4dc]/80 border-t border-[#e2e4dc]/80">
+            <Row href="/orders" icon={Package} label="My Orders" hint="View order history and details" iconClassName="bg-[#eef5ea] text-forest" />
             {activeOrder && (
               <Row href={`/tracking/${encodeURIComponent(activeOrder.reference)}`} icon={Clock3} label="Track active order" hint={activeOrder.reference} iconClassName="bg-amber-50 text-amber-700" />
             )}
@@ -229,23 +229,23 @@ export default function AccountPageClient() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-[1.25rem] border border-[#ece0cb] bg-gradient-to-br from-[#fdfaf3] to-[#f6ecd8]">
-          <div className="bg-forest px-4 py-3">
+        <section className="overflow-hidden rounded-[1.25rem] border border-[#e2e4dc] bg-gradient-to-br from-[#fcfcfa] to-[#eef0e8]">
+          <div className="bg-ink px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">Support</p>
           </div>
-          <div className="divide-y divide-[#ece0cb]/80 border-t border-[#ece0cb]/80">
-            <Row href="/contact" icon={Headphones} label="Contact Bijou" hint="Help, questions, or feedback" iconClassName="bg-white text-[#8a6430] shadow-sm" />
-            <Row href="https://maps.app.goo.gl/E2VeWS9o6UtzveKx6" icon={MapPin} label="Visit Bijou" hint="Get directions to the cafe" iconClassName="bg-white text-[#b0523f] shadow-sm" />
+          <div className="divide-y divide-[#e2e4dc]/80 border-t border-[#e2e4dc]/80">
+            <Row href="/contact" icon={Headphones} label="Contact Bijou" hint="Help, questions, or feedback" iconClassName="bg-[#f3e6cf] text-[#8a6430]" />
+            <Row href="https://maps.app.goo.gl/E2VeWS9o6UtzveKx6" icon={MapPin} label="Visit Bijou" hint="Get directions to the cafe" iconClassName="bg-[#f7e4df] text-[#b0523f]" />
           </div>
         </section>
 
         <section className="overflow-hidden rounded-[1.25rem] border border-[#e2e4dc] bg-gradient-to-br from-[#fcfcfa] to-[#eef0e8]">
-          <div className="bg-forest px-4 py-3">
+          <div className="bg-ink px-4 py-3">
             <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">Account</p>
           </div>
           <div className="divide-y divide-[#e2e4dc]/80 border-t border-[#e2e4dc]/80">
             <div className="flex items-center gap-3 px-4 py-3.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-forest shadow-sm"><Mail size={17} /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-forest"><Mail size={17} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] font-medium text-ink">Email</span>
                 <span className="block truncate text-[11px] leading-5 text-espresso/45">{user.email}</span>
@@ -253,7 +253,7 @@ export default function AccountPageClient() {
             </div>
             {user.phone && (
               <div className="flex items-center gap-3 px-4 py-3.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-forest shadow-sm"><Phone size={17} /></span>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-forest"><Phone size={17} /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-medium text-ink">Phone</span>
                   <span className="block truncate text-[11px] leading-5 text-espresso/45">{user.phone}</span>
