@@ -113,20 +113,11 @@ export function PromoPopup() {
   const [items, setItems] = useState<PromoEvent[]>([]);
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
-  const [splashDone, setSplashDone] = useState(false);
   const impressedRef = useRef<Set<string>>(new Set());
 
   const event = items[index] ?? null;
 
   useEffect(() => {
-    const handler = () => setSplashDone(true);
-    window.addEventListener("bijou:pwa-splash-done", handler);
-    // if splash already done in a prior tick (rare), still fine
-    return () => window.removeEventListener("bijou:pwa-splash-done", handler);
-  }, []);
-
-  useEffect(() => {
-    if (!splashDone) return;
     if (!pathname) return;
     if (pathname.startsWith("/admin") || pathname.startsWith("/rider")) return;
     let cancelled = false;
@@ -156,7 +147,7 @@ export function PromoPopup() {
       window.clearTimeout(timer);
       if (innerTimer) window.clearTimeout(innerTimer);
     };
-  }, [pathname, splashDone]);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open || !event) return;

@@ -1,5 +1,5 @@
-﻿const CACHE_NAME = "bijou-caffe-v4";
-const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
+﻿const CACHE_NAME = "bijou-caffe-v5";
+const PRECACHE_URLS = ["/", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
