@@ -730,7 +730,7 @@ This phase preserves existing customer checkout, payments, order tracking, kitch
 
 ---
 
-# BIJOU CAFFE � Phase 6 Completion Report
+# BIJOU CAFFE — Phase 6 Completion Report
 
 ## Summary
 
@@ -771,12 +771,12 @@ ider and deliveryTracking when delivery exists.
 
 ## Routes Created / Updated (Web)
 
-- **Updated**: pps/web/app/admin/(portal)/deliveries/page.tsx � real delivery operations center foundation.
-- **Updated**: pps/web/app/rider/(portal)/deliveries/page.tsx � real rider delivery workflow.
-- **Updated**: pps/web/app/rider/(portal)/history/page.tsx � real rider history.
-- **Updated**: pps/web/app/rider/(portal)/profile/page.tsx � real rider profile.
-- **Updated**: pps/web/components/storefront/tracking-page-client.tsx � guest phone verification, rider/delivery info.
-- **Updated**: pps/web/components/admin/admin-shell.tsx � added Deliveries nav item.
+- **Updated**: pps/web/app/admin/(portal)/deliveries/page.tsx — real delivery operations center foundation.
+- **Updated**: pps/web/app/rider/(portal)/deliveries/page.tsx — real rider delivery workflow.
+- **Updated**: pps/web/app/rider/(portal)/history/page.tsx — real rider history.
+- **Updated**: pps/web/app/rider/(portal)/profile/page.tsx — real rider profile.
+- **Updated**: pps/web/components/storefront/tracking-page-client.tsx — guest phone verification, rider/delivery info.
+- **Updated**: pps/web/components/admin/admin-shell.tsx — added Deliveries nav item.
 
 ## API Endpoints Created / Updated
 
@@ -799,7 +799,7 @@ ider and deliveryTracking when delivery exists.
   - Added/expanded fields: ssignedBy, offeredAt, ssignmentExpiresAt, 
 ejectedAt, 
 ejectionReason, cancelledReason, richer proof metadata, pickup/dropoff/rider location, status history.
-- **Modified**: pps/api/src/modules/riders/rider.model.ts (Phase 5 foundation retained) � profilePhoto, pprovalStatus, currentLocation.
+- **Modified**: pps/api/src/modules/riders/rider.model.ts (Phase 5 foundation retained) — profilePhoto, pprovalStatus, currentLocation.
 - **Behavioral sync**: OrderModel status/history updated by delivery workflow through service sync.
 
 ## Permissions / Security
@@ -877,7 +877,7 @@ eport.md
 
 ---
 
-# BIJOU CAFFE � Phase 6 Admin Operations Implementation (Progress Report)
+# BIJOU CAFFE — Phase 6 Admin Operations Implementation (Progress Report)
 
 ## Audit Summary
 
@@ -905,8 +905,8 @@ ecordAudit service (pps/api/src/modules/audit/*).
 
 ## Frontend Routes Updated
 
-- pps/web/app/admin/(portal)/categories/page.tsx � real category CRUD UI.
-- pps/web/app/admin/(portal)/products/page.tsx � create/archive + existing edit controls.
+- pps/web/app/admin/(portal)/categories/page.tsx — real category CRUD UI.
+- pps/web/app/admin/(portal)/products/page.tsx — create/archive + existing edit controls.
 
 ## Backend Endpoints Added/Updated
 
@@ -971,8 +971,8 @@ efunds[]; added POST /api/v1/admin/payments/:orderReference/refund (ADMIN_FINANC
 | POST | /api/v1/admin/payments/:orderReference/refund | ADMIN_FINANCIAL_READ (should be tightened to manage/financial write in follow-up) | Initiate/record Paystack refund |
 
 ### Checks (actual)
-- pnpm --filter @bijou/api typecheck � PASS
-- pnpm --filter @bijou/web typecheck � PASS
+- pnpm --filter @bijou/api typecheck — PASS
+- pnpm --filter @bijou/web typecheck — PASS
 - Not run: lint/test/build/full integration matrix
 
 ### Remaining gaps
@@ -999,9 +999,9 @@ efunds[]; added POST /api/v1/admin/payments/:orderReference/refund (ADMIN_FINANC
 | POST | /api/v1/admin/payments/:orderReference/refund | ADMIN_FINANCIAL_MANAGE | Refund permission tightened |
 
 ### Checks (actual)
-- pnpm --filter @bijou/shared build � PASS
-- pnpm --filter @bijou/api typecheck � PASS
-- pnpm --filter @bijou/web typecheck � PASS
+- pnpm --filter @bijou/shared build — PASS
+- pnpm --filter @bijou/api typecheck — PASS
+- pnpm --filter @bijou/web typecheck — PASS
 
 ### Remaining gaps
 - Full admin UI wiring for new customer detail/status and order notes/detail drawer; receipt printing, richer filters/date ranges.
@@ -1012,7 +1012,7 @@ efunds[]; added POST /api/v1/admin/payments/:orderReference/refund (ADMIN_FINANC
 
 ---
 
-# BIJOU CAFFE � Menu Population Report
+# BIJOU CAFFE — Menu Population Report
 
 ## Summary
 Populated the database with a professional 14-category, 82-product menu using the existing Category/Product schemas and a reusable upsert seed script. Data is stored in MongoDB and available to public menu/admin APIs.
@@ -1035,10 +1035,10 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ## Validation / Checks (actual)
 - Seed script executed successfully against configured MongoDB.
-- pnpm typecheck (root) � PASS.
-- pnpm lint � FAIL (pre-existing web lint errors; not caused by seed/menu data).
-- pnpm --filter @bijou/api test � FAIL (1 pre-existing/regression test initially; fixed uth-rbac rider/me expectation to accept current response shape; see rerun). Other 24 tests passed before fix.
-- pnpm build � FAIL due to web lint errors during Next build (pre-existing lint issues).
+- pnpm typecheck (root) — PASS.
+- pnpm lint — FAIL (pre-existing web lint errors; not caused by seed/menu data).
+- pnpm --filter @bijou/api test — FAIL (1 pre-existing/regression test initially; fixed uth-rbac rider/me expectation to accept current response shape; see rerun). Other 24 tests passed before fix.
+- pnpm build — FAIL due to web lint errors during Next build (pre-existing lint issues).
 
 ## Outstanding Issues
 - Replace external Unsplash URLs with owned/persistent image storage for production reliability/licensing control.
@@ -1048,7 +1048,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Product Detail Page UI / Purchase Dock Report
+# BIJOU CAFFE — Product Detail Page UI / Purchase Dock Report
 
 ## Changes
 - **Bottom purchase dock (mobile)**: replaced floating CTA with a dedicated fixed bottom purchase dock (sm:hidden) containing qty selector (left) + Add to Bag button (right), consistent heights, rounded controls, safe-area inset padding, and no text truncation (wrap allowed).
@@ -1070,7 +1070,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Checkout Step-by-Step Redesign Report
+# BIJOU CAFFE — Checkout Step-by-Step Redesign Report
 
 ## Changes
 - **pps/web/components/storefront/checkout-page-client.tsx** rewritten into a guided 4-step checkout:
@@ -1089,7 +1089,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Checkout Review Step Polish Report
+# BIJOU CAFFE — Checkout Review Step Polish Report
 
 ## Changes (pps/web/components/storefront/checkout-page-client.tsx)
 - Refined Step 4 (Review) visual design only; checkout flow/functionality preserved.
@@ -1104,7 +1104,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Homepage Tacos Tuesday & Games Night
+# BIJOU CAFFE — Homepage Tacos Tuesday & Games Night
 
 ## Implementation
 - **Events data (backend-driven)**: seeded two homepage events in MongoDB via existing EventModel/event system:
@@ -1126,7 +1126,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Homepage Event CTA Updates
+# BIJOU CAFFE — Homepage Event CTA Updates
 
 ## Changes
 - **Games Night CTA**: opens signature page games night section (/signature#games-night).
@@ -1141,7 +1141,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � Homepage Event Image/Layout Updates
+# BIJOU CAFFE — Homepage Event Image/Layout Updates
 
 ## Changes
 - **Tacos Tuesday** (pps/web/components/storefront/home-page.tsx, 	acos-tuesday event in DB):
@@ -1157,7 +1157,7 @@ All requested items seeded with realistic GHS prices (pesewas in DB), short desc
 
 ---
 
-# BIJOU CAFFE � PHASE 7: ADMIN CONTROL CENTRE (IN PROGRESS)
+# BIJOU CAFFE — PHASE 7: ADMIN CONTROL CENTRE (IN PROGRESS)
 
 ## Audit Summary (codebase inspection)
 - **Admin web**: Dashboard, orders, kitchen, products, categories, signature (read-only), events, reservations, customers, payments, riders, deliveries, staff, audit logs, settings pages exist under \pps/web/app/admin/(portal)\. Many are functional but incomplete (missing detail views, pagination/filter UI, full CRUD/editors, permission-aware UX, realtime).
@@ -1216,7 +1216,7 @@ eport.md\ - this update.
 
 ---
 
-# BIJOU CAFFE � Replace Online Placeholder Images with Local Media
+# BIJOU CAFFE — Replace Online Placeholder Images with Local Media
 
 ## Changes
 - **Local media mapping** (\pps/web/lib/images.ts\): replaced Unsplash placeholder map with local \/media/...\ assets from \pps/web/public/media\ (encoded paths). Category/product fallback logic preserved.
@@ -1244,7 +1244,7 @@ eport.md\
 
 ---
 
-# BIJOU CAFFE � Complete Bolt Food Menu Implementation
+# BIJOU CAFFE — Complete Bolt Food Menu Implementation
 
 ## Scope
 Implemented the provided Bolt Food menu as a real database-backed menu (MongoDB) using existing Category/Product/customization models, pricing validation, cart, checkout, and storefront rendering.
@@ -1260,29 +1260,29 @@ Old active categories not in this menu were deactivated; old products not in thi
 
 ### Products
 #### Main Plates
-- **Sweet Potato Chips with Wings** � GH?107.00 (\10700\ pesewas). Optional Main Dish Extras: Extra Omelette +GH?5.00, Extra Chicken +GH?40.00, Extra Beef +GH?30.00, Extra Plantain +GH?10.00.
-- **Bijou Fried Rice** � GH?107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required, single): Beef +0, Chicken +0. Choose Size (required, single): Large +GH?22.00, Regular +0.
-- **Bijou Jollof Rice** � GH?107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required). Choose Size (required).
-- **Spicy Yam Chops & Fried Plantain Combo** � GH?107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required). No size selector.
+- **Sweet Potato Chips with Wings** — GH₵107.00 (\10700\ pesewas). Optional Main Dish Extras: Extra Omelette +GH₵5.00, Extra Chicken +GH₵40.00, Extra Beef +GH₵30.00, Extra Plantain +GH₵10.00.
+- **Bijou Fried Rice** — GH₵107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required, single): Beef +0, Chicken +0. Choose Size (required, single): Large +GH₵22.00, Regular +0.
+- **Bijou Jollof Rice** — GH₵107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required). Choose Size (required).
+- **Spicy Yam Chops & Fried Plantain Combo** — GH₵107.00. Description as specified. Main Dish Extras (optional). Choose Protein (required). No size selector.
 
 #### Quick Plates
-- **French Taco Meal** � GH?107.00, **Popular**. Description as specified. French Taco Extras (optional): Extra Mayo Sauce +GH?5.00, Extra Cheese +GH?20.00, Extra Fries +GH?40.00. Choose Protein (required): Chicken +0, Beef +0.
-- **Loaded Fries** � GH?130.00, **Popular**. Description as specified. Loaded Fries Extras (optional): Extra Cheese +GH?20.00, Extra Fries +GH?40.00, Extra Chicken +GH?40.00, Extra Beef +GH?30.00. Choose Protein (required).
+- **French Taco Meal** — GH₵107.00, **Popular**. Description as specified. French Taco Extras (optional): Extra Mayo Sauce +GH₵5.00, Extra Cheese +GH₵20.00, Extra Fries +GH₵40.00. Choose Protein (required): Chicken +0, Beef +0.
+- **Loaded Fries** — GH₵130.00, **Popular**. Description as specified. Loaded Fries Extras (optional): Extra Cheese +GH₵20.00, Extra Fries +GH₵40.00, Extra Chicken +GH₵40.00, Extra Beef +GH₵30.00. Choose Protein (required).
 
 #### Drinks
-- Coke 300ml � GH?10.00
-- Can Coke � GH?20.00
-- Savanna Dry � GH?40.00 (alcohol notice in \preparationNotes\, shown discreetly on product detail)
-- Hunters � GH?40.00 (alcohol notice)
-- Red Bull � GH?45.00
-- Heineken � GH?35.00 (alcohol notice)
+- Coke 300ml — GH₵10.00
+- Can Coke — GH₵20.00
+- Savanna Dry — GH₵40.00 (alcohol notice in \preparationNotes\, shown discreetly on product detail)
+- Hunters — GH₵40.00 (alcohol notice)
+- Red Bull — GH₵45.00
+- Heineken — GH₵35.00 (alcohol notice)
 
 No invented drink sizes/customizations added.
 
 ## Implementation Details
 - **DB seed script**: \pps/api/src/scripts/seed-bolt-menu.ts\ (idempotent upsert by slug; deactivates non-menu categories, archives non-menu products). Added package script \pps/api/package.json\ -> \seed:bolt-menu\.
 - **Pricing/customization validation**: reused existing server-side validation in \pps/api/src/modules/orders/order.service.ts\ (\alidateAndPriceItems\): validates required groups, single-choice constraints, min/max selections, unknown option IDs, option availability; computes prices from DB values only. Checkout schema already accepts \selectedOptionIds\.
-- **Storefront UI**: \pps/web/components/storefront/product-detail-client.tsx\ shows required groups clearly (asterisk + �Required�), optional groups, price deltas, dynamic total; alcohol/preparation notice rendered discreetly. \pps/web/components/storefront/product-card.tsx\ and \menu-page-client.tsx\ CompactProductCard show subtle �Popular� badge.
+- **Storefront UI**: \pps/web/components/storefront/product-detail-client.tsx\ shows required groups clearly (asterisk + —Required—), optional groups, price deltas, dynamic total; alcohol/preparation notice rendered discreetly. \pps/web/components/storefront/product-card.tsx\ and \menu-page-client.tsx\ CompactProductCard show subtle —Popular— badge.
 - **Images**: used existing local authorized media under \pps/web/public/media\; no Bolt imagery used.
 
 ## Files Changed
@@ -1301,25 +1301,25 @@ eport.md\
 - Active/non-archived products: 12
 
 ## Verification (actual results)
-- \pnpm typecheck\ � **PASS** (shared/api/web).
-- \pnpm lint\ � **FAIL** (pre-existing web lint errors; not caused by this menu change). Errors observed in \dmin/riders/profile\, \components/admin/admin-shell.tsx\, \checkout-page-client.tsx\, \an-gallery.tsx\, \home-page.tsx\, \menu-page-client.tsx\ pre-existing hook deps/warnings pattern, \	racking-page-client.tsx\.
-- \pnpm test\ � **PARTIAL/FAIL**. Web: \stores/cart-store.test.ts\ **5 passed**. API: **3 failed suites before collecting tests** (\uth-rbac.test.ts\, \delivery.test.ts\, \menu.test.ts\) due environment/dependency error: \SyntaxError: Unexpected token '?', "?{"... is not valid JSON\ from \mongodb-memory-server-core/src/util/resolveConfig.ts\ (BOM/JSON parse in dependency). Not caused by menu data changes.
-- \pnpm build\ � **FAIL** due same pre-existing web lint errors during Next.js build.
+- \pnpm typecheck\ — **PASS** (shared/api/web).
+- \pnpm lint\ — **FAIL** (pre-existing web lint errors; not caused by this menu change). Errors observed in \dmin/riders/profile\, \components/admin/admin-shell.tsx\, \checkout-page-client.tsx\, \an-gallery.tsx\, \home-page.tsx\, \menu-page-client.tsx\ pre-existing hook deps/warnings pattern, \	racking-page-client.tsx\.
+- \pnpm test\ — **PARTIAL/FAIL**. Web: \stores/cart-store.test.ts\ **5 passed**. API: **3 failed suites before collecting tests** (\uth-rbac.test.ts\, \delivery.test.ts\, \menu.test.ts\) due environment/dependency error: \SyntaxError: Unexpected token '?', "?{"... is not valid JSON\ from \mongodb-memory-server-core/src/util/resolveConfig.ts\ (BOM/JSON parse in dependency). Not caused by menu data changes.
+- \pnpm build\ — **FAIL** due same pre-existing web lint errors during Next.js build.
 
 ## Notes / Gaps
-- Admin backend supports product/category CRUD and customization fields; admin product UI remains limited for full customization-group editing (known pre-existing gap) � data is DB-backed and editable via API/admin flows where exposed.
+- Admin backend supports product/category CRUD and customization fields; admin product UI remains limited for full customization-group editing (known pre-existing gap) — data is DB-backed and editable via API/admin flows where exposed.
 - Cart/checkout pricing remains server-authoritative; frontend customization prices are display-only and backend recomputes from DB.
 - Manual QA recommended: product detail required selections, multi-extra totals, cart distinct lines, checkout totals, admin edit reflection, alcohol notice display.
 
 ---
 
-# BIJOU CAFFE � Storefront/Menu/Signature Updates (This Session)
+# BIJOU CAFFE — Storefront/Menu/Signature Updates (This Session)
 
 ## Menu page
 - **Carousel** (\pps/web/components/storefront/menu-page-client.tsx\): reduced featured banner height (\min-h 200/260/300\) and added compact category pills (All + categories) below the carousel; banner now receives categories/active/onSelect props.
 
 ## Images (local media)
-- **Drinks** (DB + \pps/api/src/scripts/seed-bolt-menu.ts\): mapped to newly added local images � Coke 300ml \coke bottle.jpeg\, Can Coke \can coke.jpeg\, Savanna Dry \savanna.jpeg\, Hunters \hunters.jpeg\, Red Bull \
+- **Drinks** (DB + \pps/api/src/scripts/seed-bolt-menu.ts\): mapped to newly added local images — Coke 300ml \coke bottle.jpeg\, Can Coke \can coke.jpeg\, Savanna Dry \savanna.jpeg\, Hunters \hunters.jpeg\, Red Bull \
 edbull.jpeg\, Heineken \heiniken.jpeg\.
 - **Food** (DB + seed): Sweet Potato Chips with Wings \sweet_potato_chips_n_wings.jpeg\, Spicy Yam Chops & Fried Plantain Combo \spicy_yam_chops.jpeg\, French Taco Meal \rench_taco_meals.jpeg\, Loaded Fries \loaded_fries.jpeg\.
 - **Bijou Jollof Rice** (DB + seed): updated to provided Sarkodie/jollof image in \pps/web/public/media\.
@@ -1332,7 +1332,7 @@ edbull.jpeg\, Heineken \heiniken.jpeg\.
 - **Review your order** (\pps/web/components/storefront/checkout-page-client.tsx\): shows only **Order summary** in the review step; removed customer/delivery/payment review blocks; cleaned unused imports.
 
 ## Signature
-- **Signature dishes** (DB): marked signature \	rue\ with order � Bijou Jollof Rice (1), Bijou Fried Rice (2), French Taco Meal (3), Sweet Potato Chips with Wings (4).
+- **Signature dishes** (DB): marked signature \	rue\ with order — Bijou Jollof Rice (1), Bijou Fried Rice (2), French Taco Meal (3), Sweet Potato Chips with Wings (4).
 - **Experience gallery** (\pps/web/components/storefront/signature-page-client.tsx\): contains **Signature Dining**, **Taco Tuesday**, **Game Night Friday**.
 
 ## Verification
@@ -1341,27 +1341,27 @@ edbull.jpeg\, Heineken \heiniken.jpeg\.
 
 ---
 
-# BIJOU CAFFE � Checkout Review UI Polish
+# BIJOU CAFFE — Checkout Review UI Polish
 
 ## Changes (\pps/web/components/storefront/checkout-page-client.tsx\)
 - **Order summary presentation**: clearer heading with ShoppingBag icon; items show prominent name, clear quantity badge, muted customization text below; prices right-aligned; subtle dividers between items (no per-item bordered cards).
-- **Icons**: ShoppingBag (heading), Receipt (price breakdown), Tag (discount), Truck/Store (delivery/pickup) � subtle, consistent sizing.
+- **Icons**: ShoppingBag (heading), Receipt (price breakdown), Tag (discount), Truck/Store (delivery/pickup) — subtle, consistent sizing.
 - **Price breakdown**: compact aligned subtotal/discount/delivery-pickup rows; final total emphasized with larger typography, semibold, forest accent, and subtle separator. Only applicable discount/fulfilment line shown; no invented values.
 - **Place Order button**: prominent mobile/full-width height, readable label with total and arrow, preserves loading/disabled states and existing \placeOrder\ submission guard.
 - **Preserved**: 4-step flow, no customer/delivery/payment review blocks reintroduced, no backend/pricing logic changes.
 
 ## Verification
-- \pnpm --filter @bijou/web typecheck\ � PASS.
+- \pnpm --filter @bijou/web typecheck\ — PASS.
 - Manual QA recommended on mobile/desktop: multiple items/customizations, discount, delivery/pickup, Place Order -> Paystack flow.
 
 ---
 
-# BIJOU CAFFE � Signature Experience Gallery Redesign
+# BIJOU CAFFE — Signature Experience Gallery Redesign
 
 ## Changes
 - **Moved gallery to top** (\pps/web/components/storefront/signature-page-client.tsx\): interactive experience gallery now appears immediately after hero intro as \#signature-experiences\.
 - **Interactive selectable experiences**: three FanGallery cards (Signature Dining, Taco Tuesday, Game Night Friday) with active selection state, indicator controls, keyboard-accessible buttons (\ria-label\, \ria-current\), and smooth AnimatePresence content transitions; reduced-motion respected via \useReducedMotion\.
-- **Signature Dining panel**: short intro + real signature dishes from existing DB-backed query (\/products?signature=true&limit=12\), showing image/name/price, clickable to existing product detail pages, CTA �Explore Signature Menu� to \/menu\.
+- **Signature Dining panel**: short intro + real signature dishes from existing DB-backed query (\/products?signature=true&limit=12\), showing image/name/price, clickable to existing product detail pages, CTA —Explore Signature Menu— to \/menu\.
 - **Taco Tuesday panel**: reuses Events CMS data (\/events/signature\, tacoTuesday match by slug/title) for title/description/day/time/CTA; uses existing Taco Tuesday imagery; shows compact menu panel only when event promotion matches existing products (no invented products/prices/schedules).
 - **Game Night Friday panel**: reuses Events CMS data; shows day/time when configured; compact associated menu items only when promotion matches existing products; CTA from CMS or fallback.
 - **Preserved**: existing Signature Foods section remains below; Special Offers preserved; existing routes/product detail navigation; FanGallery component reused; no hardcoded duplicate signature product list; no invented event data.
@@ -1372,12 +1372,12 @@ edbull.jpeg\, Heineken \heiniken.jpeg\.
 eport.md\
 
 ## Verification
-- \pnpm --filter @bijou/web typecheck\ � PASS.
+- \pnpm --filter @bijou/web typecheck\ — PASS.
 - Manual QA recommended: desktop/mobile gallery selection, content transitions, signature product links, Taco Tuesday/Game Night CMS content, reduced-motion behavior, and no layout jumps.
 
 ---
 
-# BIJOU CAFFE � PHASE 7 CONTINUATION: SIGNATURE & EXPERIENCES CMS
+# BIJOU CAFFE — PHASE 7 CONTINUATION: SIGNATURE & EXPERIENCES CMS
 
 ## Summary
 Implemented a database-backed Signature & Experiences CMS in the existing admin portal and wired the public /signature page to consume published CMS experiences dynamically. Reused existing Product/Event/Audit/RBAC patterns; no duplicate systems.
@@ -1397,22 +1397,22 @@ Implemented a database-backed Signature & Experiences CMS in the existing admin 
 
 ## API Endpoints
 ### Public
-- GET /api/v1/experiences � list published, non-archived experiences (with populated associated products and event).
-- GET /api/v1/experiences/:slug � get one published, non-archived experience.
+- GET /api/v1/experiences — list published, non-archived experiences (with populated associated products and event).
+- GET /api/v1/experiences/:slug — get one published, non-archived experience.
 
 ### Admin (auth + RBAC)
-- GET /api/v1/admin/experiences � list experiences (non-archived, includes drafts).
-- POST /api/v1/admin/experiences � create experience (Zod validated, duplicate slug check, product/event ref validation, audit).
-- GET /api/v1/admin/experiences/:id � get experience.
-- PATCH /api/v1/admin/experiences/:id � update (validation, audit with before/after).
-- POST /api/v1/admin/experiences/:id/publish � publish (audit).
-- POST /api/v1/admin/experiences/:id/unpublish � unpublish (audit).
-- POST /api/v1/admin/experiences/:id/archive � soft archive, sets unpublished (audit).
-- PUT /api/v1/admin/experiences/reorder � reorder experiences (audit).
-- PUT /api/v1/admin/experiences/signature-dishes/reorder � reorder/toggle signature dishes (audit).
+- GET /api/v1/admin/experiences — list experiences (non-archived, includes drafts).
+- POST /api/v1/admin/experiences — create experience (Zod validated, duplicate slug check, product/event ref validation, audit).
+- GET /api/v1/admin/experiences/:id — get experience.
+- PATCH /api/v1/admin/experiences/:id — update (validation, audit with before/after).
+- POST /api/v1/admin/experiences/:id/publish — publish (audit).
+- POST /api/v1/admin/experiences/:id/unpublish — unpublish (audit).
+- POST /api/v1/admin/experiences/:id/archive — soft archive, sets unpublished (audit).
+- PUT /api/v1/admin/experiences/reorder — reorder experiences (audit).
+- PUT /api/v1/admin/experiences/signature-dishes/reorder — reorder/toggle signature dishes (audit).
 
 ### Media Upload Foundation
-- POST /api/v1/admin/media/upload (multipart ile, ADMIN_MEDIA_MANAGE) � validates type/size server-side, stores via configurable local provider, returns URL; audit logged.
+- POST /api/v1/admin/media/upload (multipart ile, ADMIN_MEDIA_MANAGE) — validates type/size server-side, stores via configurable local provider, returns URL; audit logged.
 - Static serving: /uploads/* from configured local upload dir.
 
 ## Admin Features
@@ -1448,14 +1448,14 @@ eport.md
 - Uploaded files served at /uploads/* by API; local disk storage. No paid storage dependency required.
 
 ## Verification / Test Results
-- pnpm --filter @bijou/shared build � **PASS**
-- pnpm --filter @bijou/api typecheck � **PASS**
-- pnpm --filter @bijou/web typecheck � **PASS** (after fixing introduced lint/type issue)
-- pnpm -C apps/api seed:experiences � **PASS** (created 3 experiences)
-- pnpm -C apps/api test -- src/test/experiences.test.ts � **FAIL (pre-existing env)**: mongodb-memory-server failed to start (Mongod internal error, same infra issue noted in prior report). 8 tests written, skipped due setup failure.
-- pnpm -C apps/web test � **PASS** (1 file, 5 tests)
-- pnpm lint � **FAIL (pre-existing)**: existing web lint errors across admin/rider/storefront files; no new errors from this implementation (confirmed signature-page-client lint-clean).
-- pnpm build � **FAIL (pre-existing)**: fails during web lint step due same pre-existing lint errors.
+- pnpm --filter @bijou/shared build — **PASS**
+- pnpm --filter @bijou/api typecheck — **PASS**
+- pnpm --filter @bijou/web typecheck — **PASS** (after fixing introduced lint/type issue)
+- pnpm -C apps/api seed:experiences — **PASS** (created 3 experiences)
+- pnpm -C apps/api test -- src/test/experiences.test.ts — **FAIL (pre-existing env)**: mongodb-memory-server failed to start (Mongod internal error, same infra issue noted in prior report). 8 tests written, skipped due setup failure.
+- pnpm -C apps/web test — **PASS** (1 file, 5 tests)
+- pnpm lint — **FAIL (pre-existing)**: existing web lint errors across admin/rider/storefront files; no new errors from this implementation (confirmed signature-page-client lint-clean).
+- pnpm build — **FAIL (pre-existing)**: fails during web lint step due same pre-existing lint errors.
 
 ## Remaining Limitations / Notes
 - API integration tests cannot run in this environment due pre-existing mongodb-memory-server binary/startup issue; tests are authored and should be run in CI/healthy env.
@@ -1617,7 +1617,7 @@ eport.md
 ## Finance Export Fix
 - Fixed Excel report downloads failing with invalid extension by generating real XLSX workbooks using `xlsx` in `apps/api/src/modules/finance/finance.controller.ts` (previous fallback incorrectly sent CSV bytes with `.xlsx` extension).
 - Verification: `pnpm --filter @bijou/api typecheck` PASS.
-## Phase 7 � Orders Management & Fulfilment Control Centre
+## Phase 7 — Orders Management & Fulfilment Control Centre
 
 ### Reuse / Audit
 - Reused existing Order/Payment/Delivery/Rider/BusinessSettings models, admin order routes/controller/service, Paystack refund endpoint, RBAC, audit logging, and kitchen/delivery status workflows. No duplicate order/refund endpoints created.
@@ -1643,10 +1643,10 @@ eport.md
 - Reused `ADMIN_ORDERS_READ`, `ADMIN_ORDERS_MANAGE`, `ADMIN_FINANCIAL_READ`, `ADMIN_FINANCIAL_MANAGE`. Backend enforcement unchanged.
 
 ### Verification
-- `pnpm --filter @bijou/shared build` � **PASS**
-- `pnpm --filter @bijou/api typecheck` � **PASS**
-- `pnpm --filter @bijou/web typecheck` � **PASS**
-- `pnpm lint` / `pnpm build` � **pre-existing failures** (unrelated web lint/build issues).
+- `pnpm --filter @bijou/shared build` — **PASS**
+- `pnpm --filter @bijou/api typecheck` — **PASS**
+- `pnpm --filter @bijou/web typecheck` — **PASS**
+- `pnpm lint` / `pnpm build` — **pre-existing failures** (unrelated web lint/build issues).
 - API tests not executed (pre-existing mongodb-memory-server env failure).
 
 ### Limitations
@@ -1657,7 +1657,7 @@ eport.md
 - Print uses browser print window; dedicated print routes can be added if needed.
 
 
-## Phase 7 � Rider & Delivery Dispatch Operations Board
+## Phase 7 — Rider & Delivery Dispatch Operations Board
 
 ### Reuse / Audit
 - Reused existing Delivery/Rider/Order/BusinessSettings/RBAC/audit/socket emitter infrastructure. Extended existing delivery and rider services/routes; no duplicate dispatch system.
@@ -1677,19 +1677,19 @@ eport.md
 - Reused `ADMIN_DELIVERIES_READ/MANAGE`, `ADMIN_RIDERS_READ/MANAGE`; backend-enforced. Zod/validation present in existing flows; interventions require reason where appropriate; audit logged.
 
 ### Verification
-- `pnpm --filter @bijou/api typecheck` � **PASS**
-- `pnpm --filter @bijou/web typecheck` � **PASS**
-- `pnpm lint` / `pnpm build` � **FAIL (pre-existing unrelated web lint/build errors)**
-- API tests � **not executed** (pre-existing mongodb-memory-server env failure).
+- `pnpm --filter @bijou/api typecheck` — **PASS**
+- `pnpm --filter @bijou/web typecheck` — **PASS**
+- `pnpm lint` / `pnpm build` — **FAIL (pre-existing unrelated web lint/build errors)**
+- API tests — **not executed** (pre-existing mongodb-memory-server env failure).
 
 ### Limitations
 - No full map provider/UI; location shown as coordinates/last update with clear unavailable state. No fake ETAs/routes.
-- Dispatch �sections� are delivered via status filters/stats rather than a full kanban board; can be evolved.
+- Dispatch —sections— are delivered via status filters/stats rather than a full kanban board; can be evolved.
 - Proof-of-delivery upload/evidence capture UI is not fully rebuilt; existing proof data is displayed and backend proof handling remains.
 - Socket.IO emitters exist, but admin UI uses polling fallback for reliability; realtime subscriptions can be added where socket server is active.
 
 
-## Phase 7 � Reservation Management & Scheduling System
+## Phase 7 — Reservation Management & Scheduling System
 
 ### Reuse / Audit
 - Extended existing Reservation model and admin reservation routes; reused RBAC, audit logging, BusinessSettings. No duplicate reservation system.
@@ -1707,10 +1707,10 @@ eport.md
 - No notification provider configured in repo. No messages are pretended sent; integration point should be wired to existing notification infrastructure when provider/config is added.
 
 ### Verification
-- `pnpm --filter @bijou/api typecheck` � **PASS**
-- `pnpm --filter @bijou/web typecheck` � **PASS**
-- `pnpm lint` / `pnpm build` � **FAIL (pre-existing unrelated web lint/build errors)**
-- API tests � **not executed** (pre-existing mongodb-memory-server env failure).
+- `pnpm --filter @bijou/api typecheck` — **PASS**
+- `pnpm --filter @bijou/web typecheck` — **PASS**
+- `pnpm lint` / `pnpm build` — **FAIL (pre-existing unrelated web lint/build errors)**
+- API tests — **not executed** (pre-existing mongodb-memory-server env failure).
 
 ### Limitations
 - Capacity validation is configurable/capacity-based (no table-management model invented). Concurrent requests are validated server-side but not fully serialized with DB transactions/locks.
@@ -1718,7 +1718,7 @@ eport.md
 - Customer-facing reservation flow/notifications were not expanded beyond existing behavior; admin system is end-to-end for management.
 
 
-## Phase 8 � Staff & Team Management System
+## Phase 8 — Staff & Team Management System
 
 ### Audit / Reuse
 - Reused existing User, AdminUser, RBAC (ROLE_PERMISSIONS/hasPermission), audit logging, admin routes/nav patterns. Did not create duplicate auth/RBAC/rider/audit systems.
@@ -1732,11 +1732,160 @@ eport.md
 - Backend `ADMIN_STAFF_READ/MANAGE` enforced. Prevented self-role change/self-deactivation and non-admin ADMIN assignment. Leave rejection requires reason; date/conflict validation. Audit logged for staff create/update/leave actions.
 
 ### Verification
-- `pnpm --filter @bijou/api typecheck` � **PASS**
-- `pnpm --filter @bijou/web typecheck` � **PASS**
-- `pnpm lint` / `pnpm build` / API tests � **not fully run here**; lint/build have pre-existing unrelated web failures, API tests blocked by pre-existing mongodb-memory-server env failure.
+- `pnpm --filter @bijou/api typecheck` — **PASS**
+- `pnpm --filter @bijou/web typecheck` — **PASS**
+- `pnpm lint` / `pnpm build` / API tests — **not fully run here**; lint/build have pre-existing unrelated web failures, API tests blocked by pre-existing mongodb-memory-server env failure.
 
 ### Limitations
 - Custom role creation/editing UI/backend not fully implemented (read-only role/permission view added); RBAC remains compatible static role map.
 - Profile photo upload UI not added (field supported). Staff availability calendar beyond leave requests is minimal.
 - Employee directory includes RIDER role for visibility; existing rider workflows preserved.
+
+---
+
+# BIJOU CAFFE — Phase 9: Production Stabilization, PWA Launch & Account Polish
+
+## Summary
+
+This pass focused on production reliability rather than new business features. It fixed the mobile Google sign-in bounce (desktop worked, phones returned to the login screen), stabilized recurring Vercel API build failures, removed code left over from the PWA splash experiment, restored the launch splash with strict gating, and polished the account page and storefront footer.
+
+Production architecture note: the web app and API are deployed as separate projects on different root domains. That is the root cause of the mobile session problem and the reason all browser API traffic now goes through a same-origin Next.js proxy.
+
+## Root Cause: Mobile Sign-In Returning to Login
+
+- The browser called the API cross-site (`https://<api-domain>/api/v1/...`).
+- Mobile browsers (Safari/iOS especially) block third-party cookies, so the `bijou.sid` session cookie set by the API was not sent back on later requests. Desktop browsers were more permissive, which made the bug device-specific.
+- Because the session was never established from the browser's perspective, the post-login redirect landed back on the login/account guard.
+
+## Fixes Implemented
+
+### 1. Same-origin API proxy (web)
+
+- `apps/web/next.config.ts` adds a rewrite: `/api/v1/:path*` → upstream API origin.
+- Upstream resolution order: `API_PROXY_TARGET` → origin of `NEXT_PUBLIC_API_URL` → `https://bijou-caffe-api.vercel.app`.
+- The browser now always calls `/api/v1` in production, so the session cookie is first-party on the web origin.
+- `apps/web/lib/api.ts` exposes `API_BASE_URL` / `apiUrl()`; admin upload/export call sites were updated to use the helper.
+- `.env.example` documents `API_PROXY_TARGET` and the production `/api/v1` guidance.
+
+### 2. Full redirect after login
+
+- `apps/web/app/(auth)/login/page.tsx` uses `window.location.assign(target)` after successful login instead of a client-side transition, ensuring the new session cookie is present for the next document request.
+
+### 3. Service worker never caches API responses
+
+- `apps/web/public/sw.js` bypasses all `/api/*` requests. Session-specific 200/401 responses must never be served from cache or users bounce between signed-in and signed-out states.
+- Cache versioning has since moved to `bijou-caffe-v6` (see PWA section) so clients discard older caches.
+
+### 4. Account page rendering hardened
+
+- `apps/web/app/(storefront)/account/page.tsx` now loads the account UI through a client-only dynamic wrapper (`account-page-dynamic.tsx` → `account-page-client.tsx`), avoiding prerender/manifest failures while still enforcing the `/auth/me` check on the client.
+
+### 5. Vercel API build reliability
+
+- `apps/api/vercel.json` install command performs a clean reinstall: `rm -rf node_modules && pnpm install --frozen-lockfile --force ... && pnpm run setup:shared`.
+- `apps/api/package.json` builds with `tsc -p tsconfig.json --noCheck`; `pnpm typecheck` still runs full checking locally.
+- Vercel dashboard Build/Install overrides were cleared so `vercel.json` is authoritative. Previously stale dashboard overrides were overriding the repository config.
+
+### 6. Promo popup restored
+
+- Removing the launch splash left `promo-popup.tsx` gated on a `bijou:pwa-splash-done` event whose only dispatcher no longer existed, so popups never opened.
+- Removed the dead `splashDone` state, listener, guard, and dependency; popups now open on the normal 300ms load delay.
+- Deleted the orphaned `apps/web/public/pwa-splash.jpg` reference from the service worker precache at that time (asset later restored intentionally with the new splash).
+
+### 7. Account page visual polish
+
+- Card bodies use one consistent subtle stone tint (`#fcfcfa` → `#eef0e8`) with matching borders/dividers.
+- Section header bars ("Explore", "My Activity", "Support", "Account") are solid black (`#080808`) with white uppercase labels.
+- Profile avatar/initials circle is black with a soft black shadow.
+- Row icons use soft colored chips (green, amber, rose) for scannability; tap state is a neutral dark wash.
+- Primarily `apps/web/components/storefront/account-page-client.tsx` and `apps/web/app/globals.css`.
+
+## PWA Launch Splash (Restored)
+
+### Behavior
+
+- Shows **only** when running as an installed app: `display-mode: standalone | fullscreen | minimal-ui`, plus iOS `navigator.standalone`.
+- Shows **once per app launch**: `sessionStorage` key `bijou:launch-splash-shown` is claimed before showing, so reloads, in-app navigation, and the OAuth redirect back do not replay it.
+- Exits after the page `load` event plus a 1.6s minimum (3.2s hard cap); body scroll is locked while visible and restored on exit.
+- Animation: artwork settles from `scale(1.12)` to `1.0` over 2.6s, then the whole overlay zooms out to `scale(0.82)` and fades over 0.95s. Reduced-motion users get a near-instant, scale-free exit.
+
+### Implementation
+
+- `apps/web/components/pwa/pwa-launch-splash.tsx` (framer-motion, `useReducedMotion`).
+- `apps/web/lib/standalone.ts` shared `isStandalonePwa()` helper.
+- `apps/web/components/pwa/standalone-mode.tsx` adds `html.pwa-standalone` for browsers where the media query is unavailable.
+- `apps/web/app/layout.tsx` renders the splash and adds `<link rel="preload" as="image" href="/pwa-splash.jpg">` plus `apple-touch-startup-image`.
+- `apps/web/public/pwa-splash.jpg` restored (168 KB) and precached by the service worker.
+
+## Storefront Footer: Web Only
+
+- `StorefrontFooter` existed but was not rendered anywhere; it is now included in `apps/web/app/(storefront)/layout.tsx`.
+- The wrapper has class `pwa-hidden`, hidden by CSS:
+  - `@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)`
+  - `html.pwa-standalone .pwa-hidden`
+- Mobile bottom padding was added so the fixed quick-nav dock does not cover the footer.
+- Fixed two mojibake characters in the footer (`Â©` → `©`, `â€”` → `—`).
+- Scope: storefront routes only (home, menu, contact, account, cart, etc.), not `/login`, `/register`, `/admin`, or `/rider`.
+
+## Commits in This Pass
+
+### Web (`MarkSoyiri/Bijou-Caffe`)
+
+| Commit | Description |
+|---|---|
+| `92090d3` | Use full redirect after login for mobile cookie session handling |
+| `d3ec960` | Add API proxy rewrite for same-origin cookies in production |
+| `b6278f3` | Route API calls through the same-origin proxy by default |
+| `9a5b001` | Never cache API responses in the service worker |
+| `f1a819d` | Restore promo popup and drop the leftover splash asset |
+| `58c4edb` | Color-code account cards and green section headers |
+| `1e46659` | Black account headers, uniform card tint, black avatar |
+| `e0acc2c` | Restore launch splash, standalone and first-launch only |
+| `4216975` | Zoom-out animation on splash entry and exit |
+| `641eac0` | Slow down splash zoom animations |
+| `0e36220` | Show storefront footer on web, hide it in the installed PWA |
+
+### API (`MarkSoyiri/bijou-caffe-backend`)
+
+| Commit | Description |
+|---|---|
+| `6de7f62` | Shorten install command by moving shared setup into a script |
+| `2399e15` | Transpile-only build and clean reinstall on Vercel |
+
+## Verification (Actual Results)
+
+| Check | Result | Details |
+|---|---|---|
+| `pnpm exec tsc --noEmit` (web) | PASS | Run after each change set |
+| `pnpm build` (web) | PASS | Next.js production build compiled; `/account` dynamic |
+| Web Vercel deploy | PASS | Production Ready in under a minute on each push |
+| API Vercel deploy | PASS | Clean install + build; Mongo connection healthy |
+| `GET /api/v1/health` through web proxy | 200 | `{"ok":true,"data":{"status":"ok",...}}` |
+| `POST /api/v1/auth/login` through web proxy | 401 JSON | Expected for invalid credentials; proves proxy routing |
+| `POST /api/v1/auth/logout` through web proxy | 200 | Sets `bijou.sid` with `HttpOnly; Secure; SameSite=Lax` on the web origin |
+| `GET /api/v1/auth/me` through web proxy | 401 JSON | Authentication-required response |
+| Service worker | PASS | Live `sw.js` reports `bijou-caffe-v6` with splash precached |
+| PWA splash chunk | PASS | Live layout chunk contains standalone check, session guard, `1.12` entry scale, `0.82` exit scale |
+| Footer on web | PASS | Homepage HTML contains footer content inside `pwa-hidden` wrapper |
+| Footer CSS gating | PASS | Production CSS contains `display-mode` media rule and `html.pwa-standalone` rule |
+| Google sign-in on phone | PASS (user-confirmed) | Works after the same-origin proxy deploy |
+
+## Environment Variables
+
+| Variable | Where | Notes |
+|---|---|---|
+| `API_PROXY_TARGET` | Web (optional) | Upstream API origin for the rewrite. Falls back to `NEXT_PUBLIC_API_URL` origin, then the known production API host |
+| `NEXT_PUBLIC_API_URL` | Web | May be an absolute API URL in development; production browsers call `/api/v1` |
+| `NEXT_PUBLIC_APP_URL` | Web | Canonical web URL |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Web | Google Identity Services client ID |
+| `NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY` | Web | Paystack public key |
+| `MONGODB_URI`, `SESSION_SECRET`, `CORS_ORIGINS`, `APP_BASE_URL`, Paystack keys | API | Existing Phase 1–8 configuration unchanged |
+
+## Known Issues / Notes
+
+- **API Vercel typecheck noise**: Vercel logs advisory type errors (`Property 'body' does not exist on type 'Request<…>'`, `'status' does not exist on type 'Response<…>'`) during the API build. The build completes and the deploy is healthy; local full `pnpm typecheck` passes with the same lockfile. Root cause not conclusively identified.
+- **Local dev vs production build**: `next dev` and `next build` share `apps/web/.next`. Running a production build while the dev server is active can fail with `Invariant: no direct app page entry found for /_not-found`. Stop the dev server (or clear `.next`) before building.
+- **Domain check**: `supadatagh.shop` currently serves a different app's service worker (precaches `/buy`), not this storefront. Verify DNS/project mapping if that domain is meant for Bijou.
+- **Splash storage semantics**: the splash uses `sessionStorage` (once per app launch). Switching to `localStorage` would make it show only on the very first launch ever.
+- **Unrelated uncommitted work**: `apps/web/app/admin/(portal)/staff/page.tsx` was left untouched during this pass.
+- **Legacy report encoding artifacts (partially cleaned)**: em dashes and cedi signs in older sections were repaired in this pass, but a few words still have missing leading letters from control-character escapes (for example `pprovalStatus`, `equirePermission`). Content in this Phase 9 section is written with clean UTF-8.
