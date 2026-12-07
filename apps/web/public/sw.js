@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "bijou-caffe-v3";
+﻿const CACHE_NAME = "bijou-caffe-v4";
 const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
@@ -29,6 +29,9 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Never cache API traffic: responses are session-specific and must always
+  // reflect the current auth state (otherwise stale 200/401s bounce users).
+  if (url.pathname.startsWith("/api/")) return;
 
   // Network-first for navigations/HTML so updates are picked up.
   if (event.request.mode === "navigate") {
