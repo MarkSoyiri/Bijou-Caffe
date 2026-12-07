@@ -5,6 +5,7 @@ import { Providers } from "./providers";
 import { InitialLoader } from "@/components/ui/initial-loader";
 import { PwaInstall } from "@/components/pwa/pwa-install";
 import { PwaLaunchSplash } from "@/components/pwa/pwa-launch-splash";
+import { StandaloneMode } from "@/components/pwa/standalone-mode";
 
 const display = Bebas_Neue({
   weight: "400",
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <PwaLaunchSplash />
+        <StandaloneMode />
         <InitialLoader />
         <Providers>
           {children}

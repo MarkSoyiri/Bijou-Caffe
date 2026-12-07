@@ -3,31 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
+import { isStandalonePwa } from "@/lib/standalone";
 
 const LAUNCH_KEY = "bijou:launch-splash-shown";
-
-/**
- * True only when the site is running as an installed app (home-screen icon,
- * standalone window). Regular browser tabs never see the launch splash.
- */
-function isStandalonePwa() {
-  if (typeof window === "undefined") return false;
-
-  const matches = (query: string) => {
-    try {
-      return window.matchMedia?.(query).matches ?? false;
-    } catch {
-      return false;
-    }
-  };
-
-  return (
-    matches("(display-mode: standalone)") ||
-    matches("(display-mode: fullscreen)") ||
-    matches("(display-mode: minimal-ui)") ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
 
 /**
  * Marks the current app launch so the splash is shown once per cold start and

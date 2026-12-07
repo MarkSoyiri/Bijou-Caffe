@@ -372,3 +372,13 @@ nav button {
   .bijou-loader-line::after { animation: none; width: 100%; transform: none; background: rgba(245,245,242,0.35); }
   .bijou-loader-exit { animation: bijou-loader-fade-in 150ms ease reverse forwards; }
 }
+
+/* Hide website-only chrome (footer) when running as an installed PWA. */
+@media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
+  .pwa-hidden {
+    display: none !important;
+  }
+}
+html.pwa-standalone .pwa-hidden {
+  display: none !important;
+}

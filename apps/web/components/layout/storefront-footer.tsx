@@ -111,10 +111,10 @@ export function StorefrontFooter() {
         </div>
 
         <div className="flex flex-col gap-3 border-t border-white/10 pt-6 text-[11px] text-white/40 sm:flex-row sm:items-center sm:justify-between">
-          <p>Â© {new Date().getFullYear()} BIJOU. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} BIJOU. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-4">
-            <span>Privacy â€” coming soon</span>
-            <span>Terms â€” coming soon</span>
+            <span>Privacy — coming soon</span>
+            <span>Terms — coming soon</span>
             <Link href="/?home=1" className="text-white/60 transition hover:text-white">Back to top</Link>
           </div>
         </div>
