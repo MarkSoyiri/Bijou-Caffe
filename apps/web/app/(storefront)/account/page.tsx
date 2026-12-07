@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import AccountPageClient from "@/components/storefront/account-page-client";
+import dynamic from "next/dynamic";
+
+const AccountPageClient = dynamic(() => import("@/components/storefront/account-page-client"), {
+  ssr: false,
+  loading: () => null,
+});
 
 export const metadata: Metadata = {
   title: "Account",
