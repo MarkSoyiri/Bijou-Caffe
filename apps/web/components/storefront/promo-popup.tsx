@@ -50,6 +50,9 @@ function canShow(event: PromoEvent, now: number) {
   const lastGlobal = Number(localStorage.getItem(LAST_SHOWN_KEY) || "0");
   if (minInterval > 0 && lastGlobal && now - lastGlobal < minInterval * 60_000) return false;
 
+  // If user clicked CTA, don't immediately re-show on the next page/navigation in this session.
+  if (sessionStorage.getItem(storageKey(event, "cta_interacted_session"))) return false;
+
   const dismissedAt = Number(localStorage.getItem(storageKey(event, "dismissed_at")) || "0");
   if (dismissedAt && !event.reappearAfterDismiss && freq !== "EVERY_VISIT" && freq !== "EVERY_LAUNCH") return false;
 
@@ -75,6 +78,10 @@ function markShown(event: PromoEvent, now: number) {
 
 function markDismissed(event: PromoEvent, now: number) {
   localStorage.setItem(storageKey(event, "dismissed_at"), String(now));
+}
+
+function markCtaInteracted(event: PromoEvent) {
+  sessionStorage.setItem(storageKey(event, "cta_interacted_session"), "1");
 }
 
 function formatDateRange(start?: string | null, end?: string | null) {
@@ -193,6 +200,8 @@ export function PromoPopup() {
 
   async function onCtaClick() {
     if (!event) return;
+    markDismissed(event, Date.now());
+    markCtaInteracted(event);
     apiFetch(`/events/${event.id}/track/cta`, { method: "POST" }).catch(() => {});
     const href = resolveCtaHref(event);
     setOpen(false);
