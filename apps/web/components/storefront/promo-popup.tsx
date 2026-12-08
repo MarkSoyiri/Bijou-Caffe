@@ -191,8 +191,13 @@ export function PromoPopup() {
   }, [open]);
 
   function close() {
+    const now = Date.now();
+    // Suppress the whole promo queue for this session after an explicit close.
+    items.forEach((e) => {
+      markDismissed(e, now);
+      markCtaInteracted(e);
+    });
     if (event) {
-      markDismissed(event, Date.now());
       apiFetch(`/events/${event.id}/track/dismissal`, { method: "POST" }).catch(() => {});
     }
     setOpen(false);
@@ -200,8 +205,12 @@ export function PromoPopup() {
 
   async function onCtaClick() {
     if (!event) return;
-    markDismissed(event, Date.now());
-    markCtaInteracted(event);
+    const now = Date.now();
+    // Suppress the whole promo queue for this session after CTA interaction.
+    items.forEach((e) => {
+      markDismissed(e, now);
+      markCtaInteracted(e);
+    });
     apiFetch(`/events/${event.id}/track/cta`, { method: "POST" }).catch(() => {});
     const href = resolveCtaHref(event);
     setOpen(false);
