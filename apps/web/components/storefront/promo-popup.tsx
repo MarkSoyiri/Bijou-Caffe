@@ -169,7 +169,7 @@ export function PromoPopup() {
 
   useEffect(() => {
     if (!open || items.length <= 1 || reduceMotion) return;
-    const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), 3000);
+    const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), 5000);
     return () => window.clearTimeout(t);
   }, [open, items.length, index, reduceMotion]);
 
@@ -234,48 +234,59 @@ export function PromoPopup() {
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.97 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
-              <div className="relative w-full max-w-[92vw] sm:max-w-[560px] md:max-w-[680px]">
-                <div
-                  className="relative overflow-hidden rounded-2xl bg-[#111] shadow-2xl cursor-pointer"
-                  style={{ aspectRatio: "4 / 4.8" }}
-                  onClick={() => {
-                    if (ctaHrefResolved) onCtaClick();
-                  }}
-                  role={ctaHrefResolved ? "button" : undefined}
-                  tabIndex={ctaHrefResolved ? 0 : undefined}
-                  onKeyDown={(e) => {
-                    if (ctaHrefResolved && (e.key === "Enter" || e.key === " ")) {
-                      e.preventDefault();
-                      onCtaClick();
-                    }
-                  }}
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={event.id}
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, x: 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -24 }}
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex w-full flex-col items-center gap-4 sm:gap-5"
                 >
-                  {event.image ? (
-                    <Image src={event.image} alt={event.title} fill sizes="(max-width: 640px) 92vw, 680px" className="object-cover" priority />
-                  ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-[#1f1f1f] to-[#0c0c0c]" />
+                  <div className="relative w-full max-w-[92vw] sm:max-w-[560px] md:max-w-[680px]">
+                    <div
+                      className="relative overflow-hidden rounded-2xl bg-[#111] shadow-2xl cursor-pointer"
+                      style={{ aspectRatio: "4 / 4.8" }}
+                      onClick={() => {
+                        if (ctaHrefResolved) onCtaClick();
+                      }}
+                      role={ctaHrefResolved ? "button" : undefined}
+                      tabIndex={ctaHrefResolved ? 0 : undefined}
+                      onKeyDown={(e) => {
+                        if (ctaHrefResolved && (e.key === "Enter" || e.key === " ")) {
+                          e.preventDefault();
+                          onCtaClick();
+                        }
+                      }}
+                    >
+                      {event.image ? (
+                        <Image src={event.image} alt={event.title} fill sizes="(max-width: 640px) 92vw, 680px" className="object-cover" priority />
+                      ) : (
+                        <div className="absolute inset-0 bg-gradient-to-br from-[#1f1f1f] to-[#0c0c0c]" />
+                      )}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          close();
+                        }}
+                        className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition"
+                        aria-label="Close"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+                  </div>
+                  {showPill && (
+                    <button
+                      type="button"
+                      onClick={onCtaClick}
+                      className={`inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm font-bold uppercase tracking-wide shadow-lg transition ${pillClass}`}
+                    >
+                      {ctaLabelText}
+                    </button>
                   )}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      close();
-                    }}
-                    className="absolute right-3 top-3 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 transition"
-                    aria-label="Close"
-                  >
-                    <X size={18} />
-                  </button>
-                </div>
-              </div>
-              {showPill && (
-                <button
-                  type="button"
-                  onClick={onCtaClick}
-                  className={`inline-flex items-center justify-center rounded-full px-8 py-3.5 text-sm font-bold uppercase tracking-wide shadow-lg transition ${pillClass}`}
-                >
-                  {ctaLabelText}
-                </button>
-              )}
+                </motion.div>
+              </AnimatePresence>
             </motion.div>
           ) : (
             <motion.div
@@ -288,6 +299,14 @@ export function PromoPopup() {
               <button onClick={close} className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/65 transition" aria-label="Close">
                 <X size={16} />
               </button>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={event.id}
+                  initial={reduceMotion ? { opacity: 1 } : { opacity: 0, x: 20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -20 }}
+                  transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+                >
               <div className="relative aspect-[4/4.5] w-full bg-[#111]">
                 {event.image ? (
                   <Image src={event.image} alt={event.title} fill sizes="(max-width: 640px) 92vw, 440px" className="object-cover" priority />
@@ -356,6 +375,8 @@ export function PromoPopup() {
                   </div>
                 )}
               </div>
+                </motion.div>
+              </AnimatePresence>
             </motion.div>
           )}
         </motion.div>
