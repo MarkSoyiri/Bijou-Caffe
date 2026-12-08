@@ -168,6 +168,12 @@ export function PromoPopup() {
   }, [open]);
 
   useEffect(() => {
+    if (!open || items.length <= 1 || reduceMotion) return;
+    const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), 3000);
+    return () => window.clearTimeout(t);
+  }, [open, items.length, index, reduceMotion]);
+
+  useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") close();
