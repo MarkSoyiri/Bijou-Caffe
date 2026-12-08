@@ -172,7 +172,7 @@ export default function AdminOrdersPage() {
       };
       events.push({ label: labels[h.status] || statusLabel(h.status), at: h.createdAt, detail: [h.actorRole, h.note].filter(Boolean).join(" � ") || undefined });
     }
-    if (o.payment?.paidAt) events.push({ label: "Payment confirmed", at: o.payment.paidAt, detail: o.payment.channel || o.payment.method || undefined });
+    if (o.payment?.paidAt) { const ch = o.payment.channel || o.payment.method; const detail = ch ? `Paystack · ${String(ch).replace(/_/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase())}` : 'Paystack'; events.push({ label: "Payment confirmed", at: o.payment.paidAt, detail }); }
     for (const r of o.payment?.refunds || []) {
       events.push({ label: `Refund ${String(r.status).toLowerCase()}`, at: r.createdAt, detail: [money(r.amountPesewas), r.reason].filter(Boolean).join(" � ") });
     }
@@ -318,7 +318,7 @@ export default function AdminOrdersPage() {
                     {detail.promotion && <div className="text-xs text-brand-black/80">Promotion: {detail.promotion.name}{detail.promotion.code ? ` (${detail.promotion.code})` : ""}</div>}
                     <div className="flex justify-between"><span className="text-brand-black/80">Delivery fee</span><span>{money(detail.deliveryFeePesewas)}</span></div>
                     <div className="flex justify-between border-t border-black/10 pt-2 font-semibold"><span>Total</span><span>{money(detail.totalPesewas)}</span></div>
-                    <div className="flex justify-between"><span className="text-brand-black/80">Payment method</span><span>{detail.payment?.channel || detail.payment?.method || "�"}</span></div>
+                    <div className="flex justify-between"><span className="text-brand-black/80">Payment method</span><span>{(() => { const ch = detail.payment?.channel || detail.payment?.method; const channelLabel = ch ? String(ch).replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()) : null; const provider = detail.payment?.provider || (ch ? "Paystack" : null); return [provider, channelLabel].filter(Boolean).join(" · ") || "—"; })()}</span></div>
                     <div className="flex justify-between"><span className="text-brand-black/80">Payment reference</span><span className="font-mono text-xs">{detail.payment?.reference || "�"}</span></div>
                     <div className="flex justify-between"><span className="text-brand-black/80">Paid at</span><span>{fmtDate(detail.payment?.paidAt)}</span></div>
                   </div>

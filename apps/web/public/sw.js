@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "bijou-caffe-v6";
+﻿const CACHE_NAME = "bijou-caffe-v7";
 const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
@@ -25,6 +25,13 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+function offlineNavigationResponse() {
+  return new Response(
+    "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Bijou Caffe</title></head><body style='font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:2rem;line-height:1.5'><h1>Connection issue</h1><p>We couldn’t load this page right now. Please check your connection and try again.</p></body></html>",
+    { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } }
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
@@ -42,7 +49,13 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(event.request).then((r) => r || caches.match("/")))
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          const fallback = await caches.match("/");
+          if (fallback) return fallback;
+          return offlineNavigationResponse();
+        })
     );
     return;
   }
@@ -58,7 +71,7 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
       return cached || network;
     })
   );

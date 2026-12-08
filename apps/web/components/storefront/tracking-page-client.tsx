@@ -427,7 +427,7 @@ export function TrackingPageClient({ reference }: { reference: string }) {
                 : [tracking.delivery?.address, tracking.delivery?.area, tracking.delivery?.city, tracking.delivery?.region].filter(Boolean).join(", ") || "—"}
             </p>
             <div className="mt-4 space-y-2 border-t border-line pt-4 text-[12px]">
-              <div className="flex justify-between gap-3"><span className="text-espresso/50">Payment</span><span className="font-medium text-ink">{tracking.payment.status}{(tracking.payment.channel || tracking.payment.method) ? ` · ${tracking.payment.channel || tracking.payment.method}` : ""}</span></div>
+              <div className="flex justify-between gap-3"><span className="text-espresso/50">Payment</span><span className="font-medium text-ink">{tracking.payment.status}{(() => { const ch = tracking.payment.channel || tracking.payment.method; if (!ch) return ""; const label = String(ch).replace(/_/g, " ").replace(/\b\w/g, (m) => m.toUpperCase()); return ` · Paystack · ${label}`; })()}</span></div>
               <div className="flex justify-between gap-3"><span className="text-espresso/50">Placed</span><span className="text-ink">{formatTime(tracking.createdAt) || "—"}</span></div>
             </div>
           </div>

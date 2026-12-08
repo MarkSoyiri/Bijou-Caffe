@@ -59,6 +59,7 @@ export function CheckoutPageClient() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [redirectingToPayment, setRedirectingToPayment] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [promoCode, setPromoCode] = useState("");
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; name: string; discountPesewas: number; deliveryDiscountPesewas: number } | null>(null);
@@ -273,9 +274,11 @@ export function CheckoutPageClient() {
       clearCart();
       try { localStorage.removeItem(CHECKOUT_DRAFT_KEY); } catch {}
       if (data.authorizationUrl) {
+        setRedirectingToPayment(true);
         window.location.href = data.authorizationUrl;
         return;
       }
+      setRedirectingToPayment(true);
       router.push(`/checkout/verify?reference=${encodeURIComponent(data.order.payment.reference)}`);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
@@ -529,9 +532,14 @@ export function CheckoutPageClient() {
                     <ArrowLeft size={15} /> Back
                   </Button>
                 </div>
-                {items.length === 0 && (
+                {items.length === 0 && !redirectingToPayment && (
                   <p className="mt-3 text-sm text-espresso/60">
                     Your bag is empty. <Link href="/menu" className="font-semibold text-forest underline">Add something first</Link>.
+                  </p>
+                )}
+                {redirectingToPayment && (
+                  <p className="mt-3 text-sm text-espresso/70" role="status" aria-live="polite">
+                    Redirecting to secure payment...
                   </p>
                 )}
               </section>
