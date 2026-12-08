@@ -282,7 +282,7 @@ export function PromoPopup() {
               <button onClick={close} className="absolute right-3 top-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/65 transition" aria-label="Close">
                 <X size={16} />
               </button>
-              <div className="relative aspect-[4/5.5] w-full bg-[#111]">
+              <div className="relative aspect-[4/4.5] w-full bg-[#111]">
                 {event.image ? (
                   <Image src={event.image} alt={event.title} fill sizes="(max-width: 640px) 92vw, 440px" className="object-cover" priority />
                 ) : (
