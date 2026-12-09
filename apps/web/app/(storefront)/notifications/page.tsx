@@ -1,4 +1,4 @@
-﻿import { NotificationsPageClient } from "@/components/storefront/notifications-page-client";
+import { NotificationsPageClient } from "@/components/storefront/notifications-page-client";
 
 export const metadata = { title: "Notifications | Bijou Caffe" };
 
