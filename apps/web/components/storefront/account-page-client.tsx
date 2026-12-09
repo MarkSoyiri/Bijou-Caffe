@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Headphones,
+  LayoutDashboard,
   LogIn,
   LogOut,
   Mail,
@@ -274,6 +275,15 @@ export default function AccountPageClient() {
               <Row href={`/tracking/${encodeURIComponent(activeOrder.reference)}`} icon={Clock3} label="Track active order" hint={activeOrder.reference} iconClassName="bg-amber-50 text-amber-700" />
             )}
             <Row href="/cart" icon={ShoppingBag} label="My Bag" hint="Review items before checkout" iconClassName="bg-[#f8f1e6] text-[#8a6430]" />
+            {user.role !== "CUSTOMER" && (
+              <Row
+                href="/admin/dashboard"
+                icon={LayoutDashboard}
+                label="Admin dashboard"
+                hint="Open the admin portal"
+                iconClassName="bg-[#e8eef5] text-[#2f4f6f]"
+              />
+            )}
           </div>
         </section>
 
