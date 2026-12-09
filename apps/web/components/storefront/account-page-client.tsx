@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Bell,
   ChevronRight,
   Clock3,
   Headphones,
@@ -17,9 +18,12 @@ import {
   UserPlus,
   UserRound,
 } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import type { Order } from "@bijou/shared";
+
+type Prefs = { promotionalEmail: boolean; promotionalSms: boolean; transactionalEmail: boolean; transactionalInApp: boolean };
 
 interface UserAccount {
   fullName: string;
@@ -98,12 +102,14 @@ function Row({
 
 export default function AccountPageClient() {
   const router = useRouter();
+  const qc = useQueryClient();
   const [user, setUser] = useState<UserAccount | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [pushStatus, setPushStatus] = useState<"idle" | "enabling" | "enabled" | "unsupported" | "denied" | "error">("idle");
 
   useEffect(() => {
     let mounted = true;
@@ -126,6 +132,20 @@ export default function AccountPageClient() {
     return () => { mounted = false; };
   }, []);
 
+  const { data: prefsData } = useQuery({
+    queryKey: ["notification-preferences"],
+    queryFn: () => apiFetch<{ preferences: Prefs }>("/notifications/preferences"),
+    enabled: Boolean(user),
+    retry: false,
+  });
+  const savePrefs = useMutation({
+    mutationFn: (body: Partial<Pick<Prefs, "promotionalEmail" | "promotionalSms">>) =>
+      apiFetch<{ preferences: Prefs }>("/notifications/preferences", { method: "PATCH", body: JSON.stringify(body) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["notification-preferences"] });
+    },
+  });
+
   const activeOrder = useMemo(() => {
     return [...orders]
       .filter(isActiveOrder)
@@ -142,6 +162,34 @@ export default function AccountPageClient() {
     } finally {
       setLoggingOut(false);
       setConfirmLogout(false);
+    }
+  }
+
+  async function enableClosedAppNotifications() {
+    if (typeof window === "undefined") return;
+    if (!("Notification" in window)) {
+      setPushStatus("unsupported");
+      return;
+    }
+    setPushStatus("enabling");
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === "granted") {
+        setPushStatus("enabled");
+        try {
+          if ("serviceWorker" in navigator) {
+            await navigator.serviceWorker.ready;
+          }
+        } catch {
+          /* ignore */
+        }
+      } else if (perm === "denied") {
+        setPushStatus("denied");
+      } else {
+        setPushStatus("idle");
+      }
+    } catch {
+      setPushStatus("error");
     }
   }
 
@@ -236,6 +284,73 @@ export default function AccountPageClient() {
           <div className="divide-y divide-[#e2e4dc]/80 border-t border-[#e2e4dc]/80">
             <Row href="/contact" icon={Headphones} label="Contact Bijou" hint="Help, questions, or feedback" iconClassName="bg-[#f3e6cf] text-[#8a6430]" />
             <Row href="https://maps.app.goo.gl/E2VeWS9o6UtzveKx6" icon={MapPin} label="Visit Bijou" hint="Get directions to the cafe" iconClassName="bg-[#f7e4df] text-[#b0523f]" />
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-[1.25rem] border border-[#e2e4dc] bg-gradient-to-br from-[#fcfcfa] to-[#eef0e8]">
+          <div className="bg-ink px-4 py-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">Notifications</p>
+          </div>
+          <div className="divide-y divide-[#e2e4dc]/80 border-t border-[#e2e4dc]/80 px-4 py-4">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-cream text-forest"><Bell size={17} /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-medium text-ink">Notification preferences</p>
+                <p className="mt-1 text-[12px] leading-6 text-espresso/60">
+                  Order, payment, delivery, and account security messages are always enabled.
+                </p>
+                <div className="mt-4 space-y-3 text-[13px] text-ink">
+                  <label className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(prefsData?.preferences.promotionalEmail)}
+                      onChange={(e) => savePrefs.mutate({ promotionalEmail: e.target.checked })}
+                      disabled={savePrefs.isPending || !prefsData}
+                      className="h-4 w-4 rounded border-line"
+                    />
+                    Promotional emails
+                  </label>
+                  <label className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(prefsData?.preferences.promotionalSms)}
+                      onChange={(e) => savePrefs.mutate({ promotionalSms: e.target.checked })}
+                      disabled={savePrefs.isPending || !prefsData}
+                      className="h-4 w-4 rounded border-line"
+                    />
+                    Promotional SMS
+                  </label>
+                </div>
+                <div className="mt-5 rounded-xl border border-[#dbe7d3] bg-[#f7faf4] px-4 py-4">
+                  <p className="text-[13px] font-semibold text-ink">Order updates when app is closed</p>
+                  <p className="mt-1 text-[12px] leading-6 text-espresso/60">
+                    Allow browser notifications so you can receive order updates even when this app is closed (works best when installed as an app/PWA).
+                  </p>
+                  {pushStatus === "enabled" || (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") ? (
+                    <p className="mt-3 text-[12px] font-medium text-forest">Browser notifications are enabled on this device.</p>
+                  ) : pushStatus === "denied" || (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") ? (
+                    <p className="mt-3 text-[12px] text-red-700">Notifications are blocked in your browser settings. Please allow notifications for this site to receive updates when the app is closed.</p>
+                  ) : pushStatus === "unsupported" ? (
+                    <p className="mt-3 text-[12px] text-espresso/60">This browser does not support notifications.</p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => void enableClosedAppNotifications()}
+                      disabled={pushStatus === "enabling"}
+                      className="mt-3 inline-flex items-center justify-center rounded-full bg-forest px-4 py-2 text-[12px] font-semibold text-cream-light transition hover:bg-forest-deep disabled:opacity-60"
+                    >
+                      {pushStatus === "enabling" ? "Enabling..." : "Enable closed-app notifications"}
+                    </button>
+                  )}
+                  {pushStatus === "error" && (
+                    <p className="mt-2 text-[12px] text-red-700">Could not enable notifications. Please try again.</p>
+                  )}
+                </div>
+                <Link href="/notifications" className="mt-4 inline-block text-[12px] font-semibold text-accent hover:underline">
+                  View all notifications
+                </Link>
+              </div>
+            </div>
           </div>
         </section>
 

@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "bijou-caffe-v7";
+﻿const CACHE_NAME = "bijou-caffe-v8";
 const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
@@ -22,6 +22,43 @@ self.addEventListener("activate", (event) => {
         clients.forEach((client) => client.postMessage({ type: "SW_ACTIVATED" }));
       })
     )
+  );
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: "Bijou Caffe", body: event.data ? String(event.data.text()) : "You have an update." };
+  }
+  const title = payload.title || "Bijou Caffe";
+  const body = payload.body || "You have a new order update.";
+  const url = payload.url || "/notifications";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icons/icon-192x192.png",
+      badge: "/icons/icon-192x192.png",
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/notifications";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(self.location.origin) && "focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+      return undefined;
+    })
   );
 });
 

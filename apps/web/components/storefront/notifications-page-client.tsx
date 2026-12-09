@@ -30,22 +30,10 @@ type NotificationsResponse = {
   pagination: { page: number; limit: number; total: number; pages: number };
 };
 
-type Prefs = { promotionalEmail: boolean; promotionalSms: boolean; transactionalEmail: boolean; transactionalInApp: boolean };
-
 export function NotificationsPageClient() {
   const router = useRouter();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
-  const { data: prefsData } = useQuery({
-    queryKey: ["notification-preferences"],
-    queryFn: () => apiFetch<{ preferences: Prefs }>("/notifications/preferences"),
-    retry: false,
-  });
-  const savePrefs = useMutation({
-    mutationFn: (body: Partial<Pick<Prefs, "promotionalEmail" | "promotionalSms">>) =>
-      apiFetch<{ preferences: Prefs }>("/notifications/preferences", { method: "PATCH", body: JSON.stringify(body) }),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["notification-preferences"] }); },
-  });
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["notifications", page],
@@ -107,25 +95,6 @@ export function NotificationsPageClient() {
               Mark all read
             </button>
           )}
-        </div>
-
-        <div className="mt-6 rounded-2xl border border-black/10 bg-white p-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-brand-black">Notification preferences</h2>
-              <p className="mt-1 text-[13px] leading-6 text-muted">Order, payment, delivery, and account security messages are always enabled.</p>
-            </div>
-            <div className="space-y-3 text-sm">
-              <label className="flex items-center gap-3 text-brand-black/80">
-                <input type="checkbox" checked={Boolean(prefsData?.preferences.promotionalEmail)} onChange={(e) => savePrefs.mutate({ promotionalEmail: e.target.checked })} disabled={savePrefs.isPending || !prefsData} />
-                Promotional emails
-              </label>
-              <label className="flex items-center gap-3 text-brand-black/80">
-                <input type="checkbox" checked={Boolean(prefsData?.preferences.promotionalSms)} onChange={(e) => savePrefs.mutate({ promotionalSms: e.target.checked })} disabled={savePrefs.isPending || !prefsData} />
-                Promotional SMS
-              </label>
-            </div>
-          </div>
         </div>
 
         <div className="mt-6 overflow-hidden rounded-[1.75rem] border border-black/10 bg-white shadow-[0_10px_40px_-24px_rgba(0,0,0,0.12)]">
