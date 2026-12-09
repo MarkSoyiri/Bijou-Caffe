@@ -324,7 +324,7 @@ export default function AccountPageClient() {
                 <div className="mt-5 rounded-xl border border-[#dbe7d3] bg-[#f7faf4] px-4 py-4">
                   <p className="text-[13px] font-semibold text-ink">Order updates when app is closed</p>
                   <p className="mt-1 text-[12px] leading-6 text-espresso/60">
-                    Allow browser notifications so you can receive order updates even when this app is closed (works best when installed as an app/PWA).
+                    Allow browser notifications so you can receive order updates even when this app is closed.
                   </p>
                   {pushStatus === "enabled" || (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") ? (
                     <p className="mt-3 text-[12px] font-medium text-forest">Browser notifications are enabled on this device.</p>
