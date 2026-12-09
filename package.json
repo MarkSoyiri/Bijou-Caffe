@@ -17,6 +17,7 @@
     "format": "pnpm -r --if-present format",
     "seed:admin": "pnpm --filter @bijou/api seed:admin",
     "seed:rider": "pnpm --filter @bijou/api seed:rider",
+    "seed:example-rider": "pnpm --filter @bijou/api seed:example-rider",
     "seed:menu": "pnpm --filter @bijou/api seed:menu"
   },
   "devDependencies": {
