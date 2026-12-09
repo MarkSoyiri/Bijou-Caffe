@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Bell, Menu, ShoppingBag, User, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -41,8 +41,9 @@ export function StorefrontNav() {
     queryFn: () => apiFetch<{ unreadCount: number }>("/notifications/unread-count"),
     enabled: Boolean(data?.user),
     retry: false,
-    refetchInterval: 60000,
+    refetchInterval: 15000,
   });
+  const prevUnreadRef = useRef<number | null>(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -50,6 +51,34 @@ export function StorefrontNav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    const unread = notifData?.unreadCount;
+    if (typeof unread !== "number") return;
+    if (prevUnreadRef.current === null) {
+      prevUnreadRef.current = unread;
+      return;
+    }
+    if (unread > prevUnreadRef.current) {
+      try {
+        const ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+        void ctx.close();
+      } catch {
+        /* ignore audio errors */
+      }
+    }
+    prevUnreadRef.current = unread;
+  }, [notifData?.unreadCount]);
 
   useEffect(() => {
     setOpen(false);
