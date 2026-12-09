@@ -1,0 +1,146 @@
+﻿"use client";
+
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
+import { apiFetch, ApiClientError } from "@/lib/api";
+
+type Row = {
+  id: string;
+  type: string;
+  title: string;
+  message: string;
+  orderReference: string | null;
+  channel: string;
+  status: string;
+  providerRef: string | null;
+  failureReason: string | null;
+  createdAt: string;
+};
+
+type Resp = { notifications: Row[]; pagination: { page: number; limit: number; total: number; pages: number } };
+
+function fmt(v: string) {
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return v;
+  return d.toLocaleString("en-GH", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Accra" });
+}
+
+function badge(status: string) {
+  if (status === "SENT") return "bg-green-50 text-green-700 border-green-200";
+  if (status === "FAILED") return "bg-red-50 text-red-700 border-red-200";
+  if (status === "SKIPPED") return "bg-amber-50 text-amber-700 border-amber-200";
+  return "bg-gray-50 text-gray-700 border-gray-200";
+}
+
+export default function AdminNotificationsPage() {
+  const qc = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [status, setStatus] = useState("");
+  const [channel, setChannel] = useState("");
+  const [q, setQ] = useState("");
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["admin-notifications", page, status, channel, q],
+    queryFn: () => apiFetch<Resp>(`/admin/notifications?page=${page}&limit=25&status=${encodeURIComponent(status)}&channel=${encodeURIComponent(channel)}&q=${encodeURIComponent(q)}`),
+    retry: false,
+  });
+
+  const retry = useMutation({
+    mutationFn: (id: string) => apiFetch(`/admin/notifications/${id}/retry`, { method: "POST" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["admin-notifications"] }); },
+  });
+
+  const items = data?.notifications ?? [];
+  const pagination = data?.pagination;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-semibold text-brand-black">Notifications</h1>
+        <p className="mt-1 text-sm text-brand-black/60">Delivery status for customer order and account notifications.</p>
+      </div>
+
+      <div className="grid gap-3 rounded-2xl border border-black/10 bg-white p-4 md:grid-cols-4">
+        <input value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} placeholder="Search reference, type, title" className="h-10 rounded-xl border border-black/10 px-3 text-sm outline-none focus:border-accent/40" />
+        <select value={status} onChange={(e) => { setPage(1); setStatus(e.target.value); }} className="h-10 rounded-xl border border-black/10 px-3 text-sm bg-white">
+          <option value="">All statuses</option>
+          <option value="SENT">Sent</option>
+          <option value="FAILED">Failed</option>
+          <option value="PENDING">Pending</option>
+          <option value="SKIPPED">Skipped</option>
+        </select>
+        <select value={channel} onChange={(e) => { setPage(1); setChannel(e.target.value); }} className="h-10 rounded-xl border border-black/10 px-3 text-sm bg-white">
+          <option value="">All channels</option>
+          <option value="IN_APP">In-app</option>
+          <option value="EMAIL">Email</option>
+          <option value="SMS">SMS</option>
+        </select>
+        <div className="flex items-center text-sm text-brand-black/60">{pagination ? `${pagination.total} record(s)` : ""}</div>
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-black/10 bg-white">
+        {isLoading ? (
+          <div className="p-8 text-sm text-brand-black/60">Loading notifications...</div>
+        ) : error ? (
+          <div className="p-8 text-sm text-red-700">{error instanceof ApiClientError ? error.message : "Failed to load notifications."}</div>
+        ) : items.length === 0 ? (
+          <div className="p-8 text-sm text-brand-black/60">No notifications found.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead className="bg-[#FAFAFA] text-left text-[11px] uppercase tracking-[0.14em] text-brand-black/50">
+                <tr>
+                  <th className="px-4 py-3">Time</th>
+                  <th className="px-4 py-3">Type</th>
+                  <th className="px-4 py-3">Channel</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Order</th>
+                  <th className="px-4 py-3">Message</th>
+                  <th className="px-4 py-3">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-black/8">
+                {items.map((n) => (
+                  <tr key={n.id} className="align-top">
+                    <td className="px-4 py-3 whitespace-nowrap text-brand-black/70">{fmt(n.createdAt)}</td>
+                    <td className="px-4 py-3"><div className="font-medium text-brand-black">{n.type}</div><div className="text-xs text-brand-black/50">{n.title}</div></td>
+                    <td className="px-4 py-3 text-brand-black/70">{n.channel}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${badge(n.status)}`}>{n.status}</span>
+                      {n.failureReason && <div className="mt-1 max-w-xs text-xs text-red-700">{n.failureReason}</div>}
+                    </td>
+                    <td className="px-4 py-3 text-brand-black/70">{n.orderReference ?? "—"}</td>
+                    <td className="px-4 py-3 max-w-md text-brand-black/70">{n.message}</td>
+                    <td className="px-4 py-3">
+                      {(n.status === "FAILED" || n.status === "SKIPPED") && n.channel !== "IN_APP" ? (
+                        <button
+                          type="button"
+                          onClick={() => retry.mutate(n.id)}
+                          disabled={retry.isPending}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 px-3 py-1.5 text-xs font-semibold text-brand-black hover:bg-black/[0.03] disabled:opacity-50"
+                        >
+                          <RefreshCw size={13} /> Retry
+                        </button>
+                      ) : (
+                        <span className="text-xs text-brand-black/35">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {pagination && pagination.pages > 1 && (
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-brand-black disabled:opacity-40">Previous</button>
+          <p className="text-sm text-brand-black/60">Page {pagination.page} of {pagination.pages}</p>
+          <button type="button" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-brand-black disabled:opacity-40">Next</button>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Menu, ShoppingBag, User, X } from "lucide-react";
+import { ArrowUpRight, Bell, Menu, ShoppingBag, User, X } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useCartCount } from "@/stores/cart-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -36,6 +36,13 @@ export function StorefrontNav() {
     queryFn: () => apiFetch<{ user: { fullName: string } }>("/auth/me"),
     retry: false,
   });
+  const { data: notifData } = useQuery({
+    queryKey: ["notifications-unread-count"],
+    queryFn: () => apiFetch<{ unreadCount: number }>("/notifications/unread-count"),
+    enabled: Boolean(data?.user),
+    retry: false,
+    refetchInterval: 60000,
+  });
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -63,6 +70,7 @@ export function StorefrontNav() {
   }, [open]);
 
   const firstName = data?.user?.fullName?.split(" ")[0];
+  const unreadCount = notifData?.unreadCount ?? 0;
   const onDarkHero = pathname === "/" && !scrolled;
 
   const shell = onDarkHero
@@ -86,15 +94,15 @@ export function StorefrontNav() {
     <>
       <header className={`fixed inset-x-0 top-0 z-50 border-b pt-[env(safe-area-inset-top,0px)] transition-all duration-300 ease-editorial ${shell}`}>
         <div className="container-bijou">
-          <div className="flex h-[72px] items-center justify-between gap-6 sm:h-20">
+          <div className="flex h-[96px] items-center justify-between gap-6 sm:h-28">
             <Link href="/menu" className="group flex shrink-0 items-center select-none" aria-label="Go to menu">
               <Image
                 src={onDarkHero ? "/assets/bjlogowhite.png" : "/assets/bjlogoblack.png"}
                 alt="BIJOU"
-                width={140}
-                height={56}
+                width={196}
+                height={78}
                 priority
-                className="h-14 w-auto object-contain transition-transform duration-500 ease-editorial group-hover:scale-[1.03] sm:h-16"
+                className="h-[78px] w-auto object-contain transition-transform duration-500 ease-editorial group-hover:scale-[1.03] sm:h-[90px]"
               />
             </Link>
 
@@ -120,6 +128,20 @@ export function StorefrontNav() {
             </nav>
 
             <div className="flex items-center gap-2 sm:gap-3">
+              {data?.user && (
+                <Link
+                  href="/notifications"
+                  className={`relative inline-flex h-11 w-11 items-center justify-center rounded-full border transition ${iconBtn}`}
+                  aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
+                >
+                  <Bell size={16} strokeWidth={1.8} />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </Link>
+              )}
               <Link
                 href={data?.user ? "/account" : "/login"}
                 className={`hidden h-11 items-center gap-2 rounded-full border px-4 text-[12px] font-semibold transition lg:inline-flex ${iconBtn}`}
@@ -169,14 +191,14 @@ export function StorefrontNav() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
           >
-            <div className="flex h-[72px] items-center justify-between px-5 pt-[env(safe-area-inset-top,0px)] box-content">
+            <div className="flex h-[96px] items-center justify-between px-5 pt-[env(safe-area-inset-top,0px)] box-content">
               <Link href="/menu" onClick={() => setOpen(false)} className="flex items-center" aria-label="Go to menu">
                 <Image
                   src="/assets/bjlogowhite.png"
                   alt="BIJOU"
-                  width={140}
-                  height={56}
-                  className="h-14 w-auto object-contain"
+                  width={196}
+                  height={78}
+                  className="h-[78px] w-auto object-contain"
                 />
               </Link>
               <button
@@ -245,6 +267,15 @@ export function StorefrontNav() {
                       <ShoppingBag size={15} /> Bag ({count})
                     </button>
                   </div>
+                  {data?.user && (
+                    <Link
+                      href="/notifications"
+                      onClick={() => setOpen(false)}
+                      className="mt-2 flex items-center justify-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-semibold text-white"
+                    >
+                      <Bell size={15} /> Notifications {unreadCount > 0 ? `(${unreadCount > 99 ? "99+" : unreadCount})` : ""}
+                    </Link>
+                  )}
                 </div>
               </motion.div>
             </div>

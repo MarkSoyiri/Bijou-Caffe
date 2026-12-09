@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, ChefHat, UtensilsCrossed, Tags, Sparkles, CalendarDays,
-  BookUser, CreditCard, Bike, Truck, Users, Settings, LogOut, Menu, X, ScrollText, BadgePercent, BarChart3, Radio, Mail
+  BookUser, CreditCard, Bike, Truck, Users, Settings, LogOut, Menu, X, ScrollText, BadgePercent, BarChart3, Radio, Mail, Bell
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ const NAV = [
   { href: "/admin/reservations", label: "Reservations", icon: BookUser, roles: ["ADMIN", "MANAGER"] },
   { href: "/admin/customers", label: "Customers", icon: Users, roles: ["ADMIN", "MANAGER"] },
   { href: "/admin/contact-messages", label: "Contact Messages", icon: Mail, roles: ["ADMIN", "MANAGER"] },
+  { href: "/admin/notifications", label: "Notifications", icon: Bell, roles: ["ADMIN", "MANAGER"] },
   { href: "/admin/finance", label: "Finance & Analytics", icon: BarChart3, roles: ["ADMIN", "MANAGER"] },
   { href: "/admin/payments", label: "Payments", icon: CreditCard, roles: ["ADMIN"] },
   { href: "/admin/riders", label: "Riders", icon: Bike, roles: ["ADMIN", "MANAGER"] },

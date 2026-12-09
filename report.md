@@ -1918,11 +1918,13 @@ ext dev): PASS (Next build completed; /forgot-password included).
 - **Checkout availability not enforced server-side:** storefront could be bypassed by direct API calls. **Fixed:** createCheckout now reads BusinessSettings.operations and rejects when 	emporaryClosure true, cceptingOrders false, or delivery/pickup disabled for the chosen fulfilment (pps/api/src/modules/orders/order.service.ts).
 - **Promotions validate crashed:** priceItemsForPromotion checked product.available (does not exist on Product model) → /promotions/validate error for real products. **Fixed:** uses isArchived and vailability !== \"AVAILABLE\" (pps/api/src/modules/promotions/promotion.service.ts). Promo tests updated to authenticate (validate requires session in practice for customer flows) and checkout tests use authenticated agents.
 - **Open redirect hardening:** login/register 
-ext parameter now rejects backslashes/control chars in addition to protocol-relative paths (pps/web/app/(auth)/login/page.tsx, egister/page.tsx).
+ext parameter now rejects backslashes/control chars in addition to protocol-relative paths (pps/web/app/(auth)/login/page.tsx, 
+egister/page.tsx).
 - **PWA update reload behavior:** controllerchange could reload on first activation in some flows; now reload only when an in-app update was explicitly applied (pps/web/components/pwa/pwa-install.tsx). Added cleanup for registration listeners/intervals.
 - **Dashboard analytics window:** daily revenue/orders used oldest 14 days in range sort order; changed to last 14 days then sorted ascending for charts (pps/api/src/modules/orders/order.service.ts).
 - **Cart merge bug:** editing a cart line to match another line could leave duplicate-key-like collisions; updateItem now merges quantities when keys collide (pps/web/stores/cart-store.ts) + regression test.
-- **Lint debt (not fixed in bulk):** pnpm lint reports **257 errors** (252 @typescript-eslint/no-explicit-any, 3 prefer-const, 2 eact/no-unescaped-entities) plus warnings. I fixed the 3 prefer-const and 2 unescaped-entity errors I introduced/found in touched files; remaining ny is widespread pre-existing debt. **Recommendation:** schedule a typed-refactor pass; do not disable rules globally.
+- **Lint debt (not fixed in bulk):** pnpm lint reports **257 errors** (252 @typescript-eslint/no-explicit-any, 3 prefer-const, 2 
+eact/no-unescaped-entities) plus warnings. I fixed the 3 prefer-const and 2 unescaped-entity errors I introduced/found in touched files; remaining ny is widespread pre-existing debt. **Recommendation:** schedule a typed-refactor pass; do not disable rules globally.
 
 ### LOW
 - pps/web/next.config.ts sets eslint.ignoreDuringBuilds: true (pre-existing) — lint still runs separately in CI/local and currently fails on ny debt.
@@ -1980,3 +1982,99 @@ ext with //evil, /\evil, control chars rejected (redirects to safe defaults).
 - Widespread TypeScript ny in web/admin/rider components and some API modules (MEDIUM debt).
 - supadatagh.shop SW/domain mapping unclear (verify DNS/Vercel project mapping).
 - API build logs showed advisory typecheck warnings in some Vercel environments previously; local 	sc passes (monitor Vercel logs).
+---
+# Phase 11A - Paystack Callback URL + Webhook Hardening (2026-04-08)
+
+## Scope
+- Audited the existing Paystack integration (checkout init, frontend verify page, verify endpoint, webhook, raw-body handling, signature verification, idempotency, status transitions).
+- Implemented the smallest safe fixes so Paystack redirects return to the frontend callback page (not the API), webhook handling is canonical and hardened, and server-side verification remains the source of truth.
+- Added focused API tests for webhook/callback security and idempotency.
+
+## What already existed (confirmed)
+- Checkout initialization in pps/api/src/modules/orders/order.service.ts already set Paystack callback_url to ${APP_BASE_URL}/checkout/verify?reference=....
+- Frontend callback page existed: pps/web/app/(storefront)/checkout/verify/page.tsx + pps/web/components/storefront/checkout-verify-client.tsx (reads eference/	rxref, calls verify endpoint, polls/retries).
+- Server-side verify endpoint existed: GET /api/v1/orders/verify?reference=... (pps/api/src/modules/orders/order.routes.ts / controller/service) and used Paystack transaction verification (paystackService.verifyTransaction).
+- Webhook endpoint existed at POST /api/v1/payments/webhook/paystack; pplyPaymentVerification() already performed server-side Paystack verification and idempotent paid/failure handling.
+- Webhook signature verification (HMAC SHA-512, timing-safe compare) and raw-body capture support existed in pps/api/src/modules/payments/paystack.service.ts and pps/api/src/app.ts.
+
+## Changes made
+
+### 1. Canonical Paystack webhook route (alias kept)
+- pps/api/src/modules/payments/payment.routes.ts
+  - Added canonical POST /api/v1/payments/webhook.
+  - Kept existing POST /api/v1/payments/webhook/paystack as a compatibility alias (same handler).
+
+### 2. Raw-body handling for webhook signature verification
+- pps/api/src/app.ts
+  - Extended raw-body capture to webhook paths: /api/v1/payments/webhook, /api/v1/payments/webhook/paystack, and /api/v1/payments/webhooks/paystack (compatibility).
+  - Extended JSON parser skip for the same paths so the raw request body is preserved for HMAC verification.
+
+### 3. Webhook handler hardening
+- pps/api/src/modules/orders/order.controller.ts
+  - Validates x-paystack-signature is present.
+  - Verifies signature using raw request body + PAYSTACK_SECRET_KEY (HMAC SHA-512, timing-safe compare in service).
+  - Validates payload event/reference shape before processing.
+  - Returns 200 for acknowledged/duplicate/unknown-reference-noop outcomes (prevents useless provider retries).
+  - Returns 400 for invalid signature/payload.
+
+### 4. Webhook source-of-truth verification (no unsafe payload trust)
+- pps/api/src/modules/orders/order.service.ts
+  - handlePaystackWebhook() now relies on pplyPaymentVerification() (server-side Paystack Verify Transaction API) for paid/failed transitions.
+  - Removed the unsafe fallback that could mark an order paid from webhook payload amount/currency alone.
+  - Preserves idempotency and race safety when callback and webhook arrive in either order (first verified success wins; duplicates are no-ops).
+
+### 5. Focused tests
+- Added pps/api/src/test/payments.test.ts:
+  - valid webhook signature + verified Paystack transaction confirms payment (PENDING_PAYMENT -> AWAITING_CONFIRMATION) and is idempotent on duplicate webhook delivery
+  - invalid signature rejected
+  - missing signature rejected
+  - amount mismatch does not mark order paid
+  - unknown reference is safely ignored (acknowledged)
+
+## Payment flow (after fix)
+1. Customer places order (POST /api/v1/orders/checkout).
+2. API initializes Paystack transaction and sets callback URL to frontend:
+   - ${APP_BASE_URL}/checkout/verify?reference=<PAYSTACK_REFERENCE>
+3. Customer pays on Paystack and is redirected to frontend callback page (/checkout/verify).
+4. Frontend verify page reads eference (or 	rxref) and calls:
+   - GET /api/v1/orders/verify?reference=<reference>
+5. API verifies transaction server-side with Paystack, validates amount/currency/reference/order match, then marks paid idempotently.
+6. Paystack webhook (POST /api/v1/payments/webhook) may arrive before/after callback; API verifies signature + verifies transaction server-side and applies the same idempotent transition.
+
+## Paystack dashboard configuration
+- **Webhook URL (configure in Paystack dashboard):**
+  - https://<YOUR_API_DEPLOYMENT_DOMAIN>/api/v1/payments/webhook
+- **Compatibility alias also supported:**
+  - https://<YOUR_API_DEPLOYMENT_DOMAIN>/api/v1/payments/webhook/paystack
+- **Important:** point webhook to the API deployment domain, not the frontend web domain.
+
+## Environment variables
+- APP_BASE_URL (API, required): frontend/web origin used to build Paystack callback_url (example: https://www.bijoucaffe.com).
+- PAYSTACK_SECRET_KEY (API, required): Paystack secret key used for initialize, server-side verify, and webhook HMAC SHA-512 signature verification.
+- CORS_ORIGINS (API): must include the frontend origin.
+- NEXT_PUBLIC_API_URL / web proxy config (Web): must route frontend API calls to the API (production web uses same-origin /api/v1 proxy pattern).
+- Note: no separate PAYSTACK_WEBHOOK_SECRET variable is used by the code; webhook verification uses PAYSTACK_SECRET_KEY.
+
+## Manual deployment/dashboard steps
+1. Set API env APP_BASE_URL to the real frontend origin (no trailing slash issues; code normalizes).
+2. Confirm API env PAYSTACK_SECRET_KEY is the correct Paystack secret key for the same Paystack account/mode.
+3. In Paystack Dashboard, set webhook URL to https://<YOUR_API_DEPLOYMENT_DOMAIN>/api/v1/payments/webhook.
+4. Redeploy API after env/config changes.
+5. Place a new test checkout (new transactions get the new callback URL; existing initialized Paystack transactions keep their old callback URL).
+6. Confirm redirect lands on frontend /checkout/verify?reference=... and order becomes paid after verification/webhook.
+
+## Verification (actual results)
+- pnpm --filter @bijou/api typecheck: PASS
+- pnpm --filter @bijou/api build: PASS
+- pnpm --filter @bijou/api test: PASS (8 files, 55 tests)
+- Focused payment tests included: pps/api/src/test/payments.test.ts (4 tests, PASS)
+
+## Related UX fixes (same pass)
+- pps/web/public/sw.js: fixed service worker navigation cache fallback to avoid Response served by service worker has redirections crash on /checkout/verify?... (cache version bumped to ijou-caffe-v7).
+- pps/web/components/storefront/checkout-page-client.tsx: prevents brief "bag is empty" flash while redirecting to Paystack by using a redirecting state/message.
+- pps/web/app/admin/(portal)/orders/page.tsx + pps/web/components/storefront/tracking-page-client.tsx: format payment channel display as Paystack . <Channel> (display-only; no payment logic change).
+
+## Notes / limitations
+- Existing already-initialized Paystack transactions may still carry the old callback URL stored at initialization time; only new checkouts use the current APP_BASE_URL callback.
+- Real end-to-end Paystack dashboard/webhook delivery should be smoke-tested in the deployed environment after env/dashboard updates.
+- Full monorepo typecheck/test/build was not rerun after every small frontend-only follow-up tweak; API package verification passed after the backend/payment changes.
