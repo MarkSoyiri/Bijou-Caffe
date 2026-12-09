@@ -271,7 +271,7 @@ export function HomePage() {
   return (
     <div className="overflow-x-clip bg-white text-brand-black">
       {/* HERO */}
-      <section className="relative -mt-[72px] overflow-clip bg-brand-black pt-[72px] text-white sm:-mt-20 sm:pt-20">
+      <section className="relative -mt-[calc(6rem+env(safe-area-inset-top,0px))] overflow-clip bg-brand-black pt-[calc(6rem+env(safe-area-inset-top,0px))] text-white sm:-mt-[calc(7rem+env(safe-area-inset-top,0px))] sm:pt-[calc(7rem+env(safe-area-inset-top,0px))]">
         <HeroBackgroundVideo />
         <div className="container-bijou relative pb-20 pt-14 sm:pb-24 sm:pt-20 lg:pb-28 lg:pt-24">
           <div className="max-w-4xl">
