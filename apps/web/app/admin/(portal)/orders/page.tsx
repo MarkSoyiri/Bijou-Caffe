@@ -106,6 +106,13 @@ export default function AdminOrdersPage() {
     finally { setDetailLoading(false); }
   }
 
+  useEffect(() => {
+    try {
+      const ref = new URLSearchParams(window.location.search).get("ref");
+      if (ref) setSelectedRef(ref);
+    } catch {}
+  }, []);
+
   useEffect(() => { load(1); }, [status, paymentStatus, fulfilmentType, riderId, sort]); // eslint-disable-line
   useEffect(() => { apiFetch<any>("/admin/riders").then(d => setRiders(d.riders || d.data?.riders || [])).catch(() => {}); apiFetch<any>("/admin/settings").then(d=>setBiz(d.settings||d)).catch(()=>{}); }, []);
   useEffect(() => { if (selectedRef) void loadDetail(selectedRef); }, [selectedRef]); // eslint-disable-line

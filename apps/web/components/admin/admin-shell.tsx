@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, ChefHat, UtensilsCrossed, Tags, Sparkles, CalendarDays,
-  BookUser, CreditCard, Bike, Truck, Users, Settings, LogOut, Menu, X, ScrollText, BadgePercent, BarChart3, Radio, Mail, Bell, ChevronLeft, ChevronRight
+  BookUser, CreditCard, Bike, Truck, Users, Settings, LogOut, Menu, X, ScrollText, BadgePercent, BarChart3, Radio, Mail, Bell, ChevronLeft, ChevronRight, ExternalLink
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
@@ -36,12 +36,24 @@ const NAV = [
 
 const GROUP_ORDER = ["Operations", "Catalogue", "People", "Finance", "Delivery", "System"];
 
+function storefrontUrl() {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  if (configured) return configured;
+  if (typeof window !== "undefined") return window.location.origin;
+  return "/";
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [newOrderCount, setNewOrderCount] = useState(0);
+  const [orderPulse, setOrderPulse] = useState(false);
+  const [orderToast, setOrderToast] = useState<{ reference: string } | null>(null);
+  const seenOrderRef = useRef<string | null>(null);
+  const initializedOrders = useRef(false);
 
   useEffect(() => {
     try { setCollapsed(window.localStorage.getItem("bijou-admin-collapsed") === "1"); } catch {}
@@ -62,6 +74,45 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => { document.body.style.overflow = prev; };
   }, [open]);
 
+  // Poll for new orders requiring admin attention (AWAITING_CONFIRMATION). Source of truth: backend summary.
+  useEffect(() => {
+    if (!user || !["ADMIN", "MANAGER"].includes(user.role)) return;
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const data = await apiFetch<any>("/admin/orders?status=AWAITING_CONFIRMATION&limit=1&sort=newest&page=1");
+        if (cancelled) return;
+        const count = Number(data?.summary?.awaitingConfirmation ?? 0);
+        const latestRef = data?.orders?.[0]?.reference ? String(data.orders[0].reference) : null;
+        setNewOrderCount(count);
+
+        if (!initializedOrders.current) {
+          initializedOrders.current = true;
+          seenOrderRef.current = latestRef;
+          return;
+        }
+
+        if (latestRef && latestRef !== seenOrderRef.current) {
+          // Genuine new order arrived (newest awaiting-confirmation reference changed).
+          seenOrderRef.current = latestRef;
+          setOrderPulse(true);
+          setOrderToast({ reference: latestRef });
+          window.setTimeout(() => setOrderPulse(false), 1800);
+          window.setTimeout(() => setOrderToast((cur) => (cur?.reference === latestRef ? null : cur)), 7000);
+        } else if (latestRef) {
+          seenOrderRef.current = latestRef;
+        }
+      } catch {
+        // Do not break the shell if the count request fails.
+      }
+    }
+
+    void poll();
+    const t = window.setInterval(() => { void poll(); }, 25000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, [user]);
+
   function toggleCollapsed() {
     setCollapsed((v) => {
       const next = !v;
@@ -78,6 +129,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const items = NAV.filter((n) => !user || n.roles.includes(user.role));
   const groups = GROUP_ORDER.map((g) => ({ name: g, items: items.filter((i) => i.group === g) })).filter((g) => g.items.length > 0);
   const desktopWidth = collapsed ? "md:grid-cols-[84px_1fr]" : "md:grid-cols-[272px_1fr]";
+  const canSeeOrders = !!user && ["ADMIN", "MANAGER"].includes(user.role);
 
   return (
     <div className="admin-theme min-h-screen bg-[#F4F4EF] text-brand-black">
@@ -126,6 +178,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     {group.items.map((item) => {
                       const Icon = item.icon;
                       const active = pathname === item.href || pathname.startsWith(item.href + "/");
+                      const showOrderBadge = item.href === "/admin/orders" && canSeeOrders && newOrderCount > 0;
                       return (
                         <Link
                           key={item.href}
@@ -134,8 +187,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                           title={collapsed ? item.label : undefined}
                           className={"group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition " + (active ? "bg-white/[0.1] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.06)]" : "text-white/62 hover:bg-white/[0.05] hover:text-white") + (collapsed ? " md:justify-center md:px-0" : "")}
                         >
-                          <Icon size={17} className={active ? "text-[#7ACD5D]" : "text-white/45 group-hover:text-white/75"} />
+                          <span className="relative inline-flex">
+                            <Icon size={17} className={active ? "text-[#7ACD5D]" : "text-white/45 group-hover:text-white/75"} />
+                            {showOrderBadge && collapsed && (
+                              <span className={"absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-[#7ACD5D] ring-2 ring-[#0C0C0C] " + (orderPulse ? "animate-pulse" : "")} />
+                            )}
+                          </span>
                           <span className={collapsed ? "md:hidden" : ""}>{item.label}</span>
+                          {showOrderBadge && !collapsed && (
+                            <span className={"ml-auto inline-flex min-w-[20px] items-center justify-center rounded-full bg-[#7ACD5D] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-[#0A1408] " + (orderPulse ? "animate-pulse" : "")}>
+                              {newOrderCount > 99 ? "99+" : newOrderCount}
+                            </span>
+                          )}
+                          {showOrderBadge && collapsed && <span className="sr-only">{newOrderCount} new orders</span>}
                         </Link>
                       );
                     })}
@@ -146,16 +210,50 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="border-t border-white/10 px-3 py-3 space-y-1">
+            <a
+              href={storefrontUrl()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={"flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-white/72 hover:bg-white/[0.05] hover:text-white " + (collapsed ? "md:justify-center" : "")}
+              title="Open storefront"
+            >
+              <ExternalLink size={17} className="text-[#9FD88A]/80" />
+              <span className={collapsed ? "md:hidden" : ""}>View storefront</span>
+            </a>
             <button onClick={toggleCollapsed} className="hidden w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-white/55 hover:bg-white/[0.05] hover:text-white md:flex">
               {collapsed ? <ChevronRight size={17} className="mx-auto" /> : <><ChevronLeft size={17} /><span>Collapse sidebar</span></>}
             </button>
-            <button onClick={logout} className={"flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-white/62 hover:bg-white/[0.05] hover:text-white " + (collapsed ? "md:justify-center" : "") }>
+            <button onClick={logout} className={"flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] text-white/62 hover:bg-white/[0.05] hover:text-white " + (collapsed ? "md:justify-center" : "")}>
               <LogOut size={17} /> <span className={collapsed ? "md:hidden" : ""}>Sign out</span>
             </button>
           </div>
         </aside>
         <div className="min-w-0">{children}</div>
       </div>
+
+      {orderToast && canSeeOrders && (
+        <div className="fixed bottom-5 right-5 z-[70] w-[min(92vw,340px)] rounded-2xl border border-black/10 bg-white p-4 shadow-[0_16px_40px_-16px_rgba(0,0,0,0.35)]">
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#EEF7E8] text-[#4D8A39] ring-1 ring-[#7ACD5D]/20">
+              <ShoppingBag size={15} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-semibold text-brand-black">New order received</p>
+              <p className="mt-0.5 text-[12px] text-brand-black/55">{orderToast.reference}</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Link
+                  href={`/admin/orders?ref=${encodeURIComponent(orderToast.reference)}`}
+                  onClick={() => setOrderToast(null)}
+                  className="text-[12px] font-semibold text-[#4D8A39] hover:text-[#3E722D]"
+                >
+                  View order
+                </Link>
+                <button type="button" onClick={() => setOrderToast(null)} className="text-[12px] font-medium text-brand-black/40 hover:text-brand-black/70">Dismiss</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
