@@ -8,6 +8,14 @@ export const checkoutItemSchema = z.object({
   specialInstructions: z.string().trim().max(500).optional().default(""),
 });
 
+export const deliveryMapLocationSchema = z.object({
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+  accuracy: z.number().finite().positive().max(100000).nullable().optional().default(null),
+  source: z.enum(["GPS", "MAP"]).optional().default("GPS"),
+  capturedAt: z.string().datetime().nullable().optional().default(null),
+});
+
 export const deliveryDetailsSchema = z.object({
   address: z.string().trim().min(5).max(300),
   region: z.string().trim().max(120).optional().default(""),
@@ -15,14 +23,7 @@ export const deliveryDetailsSchema = z.object({
   area: z.string().trim().max(120).optional().default(""),
   landmark: z.string().trim().max(200).optional().default(""),
   instructions: z.string().trim().max(500).optional().default(""),
-  mapLocation: z
-    .object({
-      lat: z.number().min(-90).max(90),
-      lng: z.number().min(-180).max(180),
-    })
-    .nullable()
-    .optional()
-    .default(null),
+  mapLocation: deliveryMapLocationSchema.nullable().optional().default(null),
 });
 
 export const pickupDetailsSchema = z.object({
@@ -47,6 +48,20 @@ export const createCheckoutSchema = z.object({
       code: z.ZodIssueCode.custom,
       path: ["delivery", "address"],
       message: "Delivery address is required",
+    });
+  }
+  if (value.fulfilmentType !== FULFILMENT_TYPES.DELIVERY && value.delivery?.mapLocation) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["delivery", "mapLocation"],
+      message: "Delivery location can only be provided for delivery orders",
+    });
+  }
+  if (value.delivery?.mapLocation && !value.delivery.address?.trim()) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["delivery", "address"],
+      message: "Delivery address is required when sharing a delivery location",
     });
   }
 });

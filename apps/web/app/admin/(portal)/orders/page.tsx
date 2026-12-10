@@ -329,20 +329,62 @@ export default function AdminOrdersPage() {
                   <div className="mt-3 text-sm space-y-2">
                     {detail.fulfilmentType === "DELIVERY" ? (
                       <>
-                        <div><span className="text-brand-black/80">Address: </span>{[detail.delivery?.address, detail.delivery?.area, detail.delivery?.city, detail.delivery?.region].filter(Boolean).join(", ") || "�"}</div>
-                        <div><span className="text-brand-black/80">Landmark: </span>{detail.delivery?.landmark || "�"}</div>
-                        <div><span className="text-brand-black/80">Instructions: </span>{detail.delivery?.instructions || "�"}</div>
+                        <div><span className="text-brand-black/80">Address: </span>{[detail.delivery?.address, detail.delivery?.area, detail.delivery?.city, detail.delivery?.region].filter(Boolean).join(", ") || "?"}</div>
+                        <div><span className="text-brand-black/80">Landmark: </span>{detail.delivery?.landmark || "?"}</div>
+                        <div><span className="text-brand-black/80">Instructions: </span>{detail.delivery?.instructions || "?"}</div>
+                        {(() => {
+                          const loc = detail.delivery?.mapLocation;
+                          const hasCoords = !!loc && typeof loc.lat === "number" && typeof loc.lng === "number";
+                          const addr = [detail.delivery?.address, detail.delivery?.area, detail.delivery?.city, detail.delivery?.region].filter(Boolean).join(", ");
+                          const mapsUrl = hasCoords
+                            ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(loc.lat)},${encodeURIComponent(loc.lng)}&travelmode=driving`
+                            : (addr ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}` : null);
+                          return (
+                            <div className="mt-3 rounded-xl border border-black/10 bg-[#FAFAF8] p-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-black/45">Delivery location</p>
+                                  <p className="mt-1 text-xs text-brand-black/70">
+                                    {hasCoords ? `GPS pin shared (${loc.source === "MAP" ? "map pin" : "device GPS"})` : "No GPS pin shared for this order."}
+                                  </p>
+                                </div>
+                                {mapsUrl && (
+                                  <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-brand-black hover:bg-black/[0.02]">
+                                    Open in Google Maps
+                                  </a>
+                                )}
+                              </div>
+                              {hasCoords && (
+                                <div className="mt-2 space-y-1 text-xs text-brand-black/75">
+                                  <div><span className="text-brand-black/55">Coordinates: </span>{loc.lat.toFixed(6)}, {loc.lng.toFixed(6)}</div>
+                                  {typeof loc.accuracy === "number" && <div><span className="text-brand-black/55">Accuracy: </span>~{Math.round(loc.accuracy)}m</div>}
+                                  {loc.capturedAt && <div><span className="text-brand-black/55">Captured: </span>{fmtDate(loc.capturedAt)}</div>}
+                                  <div className="mt-2 overflow-hidden rounded-lg border border-black/10 bg-white">
+                                    <iframe
+                                      title="Delivery location map"
+                                      className="h-44 w-full"
+                                      loading="lazy"
+                                      referrerPolicy="no-referrer-when-downgrade"
+                                      src={`https://www.openstreetmap.org/export/embed.html?bbox=${loc.lng-0.01}%2C${loc.lat-0.01}%2C${loc.lng+0.01}%2C${loc.lat+0.01}&layer=mapnik&marker=${loc.lat}%2C${loc.lng}`}
+                                    />
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </>
                     ) : (
                       <>
-                        <div><span className="text-brand-black/80">Pickup location: </span>{detail.pickup?.location || "�"}</div>
-                        <div><span className="text-brand-black/80">Pickup time: </span>{detail.pickup?.pickupTime || "�"}</div>
+                        <div><span className="text-brand-black/80">Pickup location: </span>{detail.pickup?.location || "?"}</div>
+                        <div><span className="text-brand-black/80">Pickup time: </span>{detail.pickup?.pickupTime || "?"}</div>
                       </>
                     )}
                     <div><span className="text-brand-black/80">Assigned rider: </span>{detail.deliveryInfo?.riderName || "Unassigned"} {detail.deliveryInfo?.riderPhone ? `(${detail.deliveryInfo.riderPhone})` : ""}</div>
-                    <div><span className="text-brand-black/80">Delivery status: </span>{detail.deliveryInfo?.status || "�"}</div>
+                    <div><span className="text-brand-black/80">Delivery status: </span>{detail.deliveryInfo?.status || "?"}</div>
                   </div>
                 </section>
+
                 <section className="rounded-2xl border border-black/10 bg-white p-5">
                   <h3 className="font-semibold text-brand-black">Order timeline</h3>
                   <div className="mt-3 space-y-3">

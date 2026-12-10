@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, ChevronDown, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
+import dynamic from "next/dynamic";
+import { CheckCircle2, ChevronDown, ExternalLink, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { DeliveryProgress, EmptyState, ListSkeleton, StatusBadge } from "@/components/rider/rider-ui";
+
+const DeliveryLocationMap = dynamic(() => import("@/components/ui/delivery-location-map").then((m) => m.DeliveryLocationMap), { ssr: false });
 
 type Delivery = {
   id: string;
@@ -18,10 +21,22 @@ type Delivery = {
   order?: {
     totalPesewas?: number;
     customer?: { fullName?: string | null; phone?: string | null } | null;
-    delivery?: { address?: string | null; instructions?: string | null } | null;
+    delivery?: {
+      address?: string | null;
+      instructions?: string | null;
+      mapLocation?: { lat: number; lng: number; accuracy?: number | null; source?: string | null; capturedAt?: string | null } | null;
+    } | null;
     items?: Array<{ name: string; quantity: number }>;
   } | null;
 };
+
+function gmapsDirectionsUrl(lat: number, lng: number) {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lat)},${encodeURIComponent(lng)}&travelmode=driving`;
+}
+
+function gmapsSearchUrl(address: string) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+}
 
 const NEXT_ACTIONS: Record<string, Array<{ status: string; label: string; tone: "primary" | "danger" }>> = {
   ACCEPTED: [{ status: "RIDER_ARRIVED", label: "I’ve arrived at the cafe", tone: "primary" }],
@@ -250,6 +265,53 @@ export default function RiderDeliveriesPage() {
                       <p className="mt-1.5 text-sm leading-6 text-brand-black/75">{instructions}</p>
                     </div>
                   ) : null}
+
+                  {(() => {
+                    const loc = order?.delivery?.mapLocation;
+                    const hasCoords = !!loc && typeof loc.lat === "number" && typeof loc.lng === "number";
+                    const mapsUrl = hasCoords ? gmapsDirectionsUrl(loc!.lat, loc!.lng) : (address && address !== "Address unavailable" ? gmapsSearchUrl(address) : null);
+                    const showMap = !!expanded[`map:${d.id}`];
+                    return (
+                      <div className="mt-4 rounded-2xl border border-black/[0.07] bg-[#FAFAF8] p-3.5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Customer location</p>
+                              {hasCoords && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF8E8] px-2 py-0.5 text-[10px] font-semibold text-[#3F7A2D] ring-1 ring-[#7ACD5D]/20">GPS shared</span>}
+                            </div>
+                            <p className="mt-1.5 text-[12px] leading-5 text-brand-black/55">
+                              {hasCoords ? "Exact destination pinned by the customer." : "No GPS pin for this order. Use the written address."}
+                            </p>
+                          </div>
+                          {mapsUrl && (
+                            <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#7ACD5D] px-4 py-2 text-[12px] font-semibold text-[#0A1408] hover:bg-[#8AD96E]">
+                              <Navigation size={14} />
+                              Navigate
+                              <ExternalLink size={13} className="opacity-70" />
+                            </a>
+                          )}
+                        </div>
+
+                        {hasCoords && (
+                          <div className="mt-3">
+                            <button type="button" onClick={() => setExpanded((m) => ({ ...m, [`map:${d.id}`]: !m[`map:${d.id}`] }))} className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#4D8A39] hover:text-[#3E722D]">
+                              <ChevronDown size={14} className={`transition-transform ${showMap ? "rotate-180" : ""}`} />
+                              {showMap ? "Hide map preview" : "View map preview"}
+                            </button>
+                            {showMap && (
+                              <div className="mt-3 space-y-2">
+                                <DeliveryLocationMap value={{ lat: loc!.lat, lng: loc!.lng }} interactive={false} heightClassName="h-44" />
+                                <p className="text-[11px] text-brand-black/45">
+                                  Pinned location: {loc!.lat.toFixed(5)}, {loc!.lng.toFixed(5)}
+                                  {typeof loc!.accuracy === "number" ? ` • ~${Math.round(loc!.accuracy)}m accuracy` : ""}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="mt-4">
                     <button

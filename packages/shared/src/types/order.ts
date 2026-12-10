@@ -34,6 +34,14 @@ export interface OrderStatusHistoryEntry {
   createdAt: string;
 }
 
+export interface DeliveryMapLocation {
+  lat: number;
+  lng: number;
+  accuracy?: number | null;
+  source?: "GPS" | "MAP" | null;
+  capturedAt?: string | null;
+}
+
 export interface DeliveryDetails {
   address: string;
   region: string | null;
@@ -41,7 +49,7 @@ export interface DeliveryDetails {
   area: string | null;
   landmark: string | null;
   instructions: string | null;
-  mapLocation: { lat: number; lng: number } | null;
+  mapLocation: DeliveryMapLocation | null;
 }
 
 export interface PickupDetails {
@@ -192,6 +200,7 @@ export interface PublicOrderTracking {
   updatedAt: string;
   rider?: TrackingRiderInfo | null;
   deliveryTracking?: TrackingDeliveryInfo | null;
+  deliveryLocation?: DeliveryMapLocation | null;
 }
 
 export interface CheckoutInitResponse {
