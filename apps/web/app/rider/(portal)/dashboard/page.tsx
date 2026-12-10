@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, CheckCircle2, Clock3, MapPin, Package, Phone, Route, Wallet } from "lucide-react";
+import { ArrowRight, MapPin, Package, Phone, Wallet } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
-import { DashboardSkeleton, DeliveryProgress, EmptyState, StatCard, StatusBadge, isToday } from "@/components/rider/rider-ui";
+import { DashboardSkeleton, DeliveryProgress, EmptyState, StatusBadge, isToday } from "@/components/rider/rider-ui";
 
 type RiderMe = {
   availability: string;
@@ -209,13 +209,6 @@ export default function RiderDashboardPage() {
           </p>
         </div>
       )}
-
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Today's deliveries" value={stats.today} sub="Assigned today" icon={<Package size={18} />} />
-        <StatCard label="Completed today" value={stats.completedToday} sub="Delivered successfully" icon={<CheckCircle2 size={18} />} />
-        <StatCard label="Pending assignments" value={stats.pending} sub="Need your response" icon={<Clock3 size={18} />} />
-        <StatCard label="Active deliveries" value={stats.active} sub="Currently on your list" icon={<Route size={18} />} />
-      </section>
 
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">

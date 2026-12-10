@@ -70,3 +70,16 @@ Manual actions/items you need to handle yourself.
 - [ ] Decide pickup scheduling rules/slots if pickup time selection should be enforced.
 - [ ] Decide whether to add server-side checkout idempotency keys for duplicate POST retries.
 - [ ] Plan Phase 4 admin/kitchen dashboard UI and Phase 5 rider dispatch/live tracking.
+
+## 8. Next Possible Updates (Plain English)
+
+- [ ] **Make desktop/background notifications fully work when the app is closed.** Right now the app can show notifications and play sounds while the site is open. To make notifications work after the browser/app is closed, we still need to add real Web Push setup: create VAPID keys, add them to the app settings/env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), save each user's browser notification subscription, and send push messages from the server when a new order/assignment happens.
+- [ ] **Add a simple notification settings page for staff.** Let admins, kitchen staff, and riders choose sound on/off and desktop notifications in one clear place, and make sure the setting works the same everywhere.
+- [ ] **Test notification sounds on real phones and computers.** Check Chrome, Safari, Android, and Windows/macOS. Make sure sound plays only for new orders/assignments, not old ones, and that browser/Do Not Disturb settings are explained clearly.
+- [ ] **Improve delivery location search reliability.** The location search currently uses OpenStreetMap search. If many customers use it, add a small server-side location search route with limits/caching so it stays reliable and follows map provider rules.
+- [ ] **Show the selected place name more clearly everywhere.** Keep showing the saved map pin, but also show the place name/address label in admin, rider, tracking, and order details so staff can understand it quickly.
+- [ ] **Add a proper "unpaid order" cleanup/check job.** Unpaid orders already expire in the app logic, but a scheduled background job (cron) would make expiry more reliable even when no one opens the admin page.
+- [ ] **Add clearer Paystack payment status checks for staff.** Make it easy for admins to see when a payment was started, failed, cancelled, retried, or confirmed later by webhook, with simple wording.
+- [ ] **Do a full real-world checkout test.** Test the full flow on a real phone: place order, cancel Paystack, retry payment, complete payment, track order, and confirm the rider/admin/kitchen screens all show the right status.
+- [ ] **Add customer messages for delivery progress.** Send clear messages when the order is confirmed, being prepared, ready, picked up, on the way, and delivered (only after the right status/payment rules are met).
+- [ ] **Review rider GPS/location permissions on real devices.** Test location sharing on Android/iPhone browsers and make sure riders know when location is off, denied, or outdated.
