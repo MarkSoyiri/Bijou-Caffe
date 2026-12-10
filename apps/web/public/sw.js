@@ -35,12 +35,18 @@ self.addEventListener("push", (event) => {
   const title = payload.title || "Bijou Caffe";
   const body = payload.body || "You have a new order update.";
   const url = payload.url || "/notifications";
+  const tag = payload.tag || (payload.orderReference ? `bijou-order-${payload.orderReference}` : undefined);
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
       icon: "/icons/icon-192x192.png",
       badge: "/icons/icon-192x192.png",
       data: { url },
+      tag,
+      renotify: Boolean(tag),
+      silent: false,
+      vibrate: [120, 60, 120],
+      requireInteraction: false,
     })
   );
 });

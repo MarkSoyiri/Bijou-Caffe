@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { CheckCircle2, ChevronDown, ExternalLink, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, ChevronDown, ExternalLink, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { DeliveryProgress, EmptyState, ListSkeleton, StatusBadge } from "@/components/rider/rider-ui";
+import { getNotifySoundEnabled, installNotifyAudioUnlock, playNotifySound, setNotifySoundEnabled, showBrowserNotification } from "@/lib/notify-sound";
 
 const DeliveryLocationMap = dynamic(() => import("@/components/ui/delivery-location-map").then((m) => m.DeliveryLocationMap), { ssr: false });
 
@@ -61,13 +62,39 @@ export default function RiderDeliveriesPage() {
   const [note, setNote] = useState("");
   const [recipientName, setRecipientName] = useState("");
   const [failureReason, setFailureReason] = useState("");
+  const [soundOn, setSoundOn] = useState<boolean>(() => getNotifySoundEnabled("rider"));
+  const seenAssignedRef = useRef<Set<string>>(new Set());
+  const initializedRef = useRef(false);
+
+  useEffect(() => { setNotifySoundEnabled("rider", soundOn); }, [soundOn]);
+  useEffect(() => installNotifyAudioUnlock(), []);
 
   const load = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     setError(null);
     try {
       const d = await apiFetch<{ deliveries: Delivery[] }>("/rider/deliveries");
-      setDeliveries(Array.isArray(d.deliveries) ? d.deliveries : []);
+      const next = Array.isArray(d.deliveries) ? d.deliveries : [];
+      const assignedIds = next.filter((x) => x.status === "ASSIGNED").map((x) => x.id);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        seenAssignedRef.current = new Set(assignedIds);
+      } else {
+        const fresh = assignedIds.filter((id) => !seenAssignedRef.current.has(id));
+        if (fresh.length > 0) {
+          fresh.forEach((id) => seenAssignedRef.current.add(id));
+          if (getNotifySoundEnabled("rider")) void playNotifySound("rider");
+          const first = next.find((x) => x.id === fresh[0]);
+          void showBrowserNotification("New delivery assignment", {
+            body: first?.orderReference ? `Order ${first.orderReference} was assigned to you.` : "You have a new delivery assignment.",
+            tag: `bijou-rider-assignment-${fresh[0]}`,
+            url: "/rider/deliveries",
+          });
+        }
+        // Keep seen set from growing unbounded.
+        seenAssignedRef.current = new Set(assignedIds);
+      }
+      setDeliveries(next);
     } catch (e: any) {
       const msg = e?.message || "Failed to load deliveries";
       setError(msg);
@@ -171,6 +198,16 @@ export default function RiderDeliveriesPage() {
           <p className="mt-2 text-sm text-brand-black/55">Handle assignments and update each delivery as you go.</p>
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundOn((v) => !v)}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[13px] font-medium transition ${soundOn ? "border-[#7ACD5D]/30 bg-[#F2FAEE] text-[#3F6A33]" : "border-black/10 bg-white text-brand-black/65 hover:bg-black/[0.02]"}`}
+            aria-pressed={soundOn}
+            title={soundOn ? "Sound on for new assignments" : "Sound off"}
+          >
+            {soundOn ? <Bell size={15} /> : <BellOff size={15} />}
+            <span className="hidden sm:inline">{soundOn ? "Sound on" : "Sound off"}</span>
+          </button>
           <button
             onClick={() => void load()}
             disabled={loading || busy === "location"}

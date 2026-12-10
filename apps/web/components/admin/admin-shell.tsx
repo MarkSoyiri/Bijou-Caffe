@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { getNotifySoundEnabled, installNotifyAudioUnlock, playNotifySound, setNotifySoundEnabled, showBrowserNotification } from "@/lib/notify-sound";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard, ShoppingBag, ChefHat, UtensilsCrossed, Tags, Sparkles, CalendarDays,
@@ -52,8 +53,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [newOrderCount, setNewOrderCount] = useState(0);
   const [orderPulse, setOrderPulse] = useState(false);
   const [orderToast, setOrderToast] = useState<{ reference: string } | null>(null);
+  const [soundOn, setSoundOn] = useState<boolean>(() => getNotifySoundEnabled("admin"));
   const seenOrderRef = useRef<string | null>(null);
   const initializedOrders = useRef(false);
+
+  useEffect(() => { setNotifySoundEnabled("admin", soundOn); }, [soundOn]);
+  useEffect(() => installNotifyAudioUnlock(), []);
 
   useEffect(() => {
     try { setCollapsed(window.localStorage.getItem("bijou-admin-collapsed") === "1"); } catch {}
@@ -98,6 +103,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           seenOrderRef.current = latestRef;
           setOrderPulse(true);
           setOrderToast({ reference: latestRef });
+          if (getNotifySoundEnabled("admin")) void playNotifySound("admin");
+          void showBrowserNotification("New order received", {
+            body: `Order ${latestRef} is awaiting confirmation.`,
+            tag: `bijou-admin-order-${latestRef}`,
+            url: `/admin/orders?ref=${encodeURIComponent(latestRef)}`,
+          });
           window.setTimeout(() => setOrderPulse(false), 1800);
           window.setTimeout(() => setOrderToast((cur) => (cur?.reference === latestRef ? null : cur)), 7000);
         } else if (latestRef) {

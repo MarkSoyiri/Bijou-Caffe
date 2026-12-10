@@ -1,9 +1,10 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { Bell, BellRing, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api";
+import { getBrowserNotificationPermission, getNotifySoundEnabled, installNotifyAudioUnlock, requestBrowserNotificationPermission, setNotifySoundEnabled } from "@/lib/notify-sound";
 
 type Row = {
   id: string;
@@ -39,6 +40,10 @@ export default function AdminNotificationsPage() {
   const [status, setStatus] = useState("");
   const [channel, setChannel] = useState("");
   const [q, setQ] = useState("");
+  const [soundOn, setSoundOn] = useState<boolean>(() => getNotifySoundEnabled("admin"));
+  const [browserPerm, setBrowserPerm] = useState<string>(() => getBrowserNotificationPermission());
+  useEffect(() => { setNotifySoundEnabled("admin", soundOn); }, [soundOn]);
+  useEffect(() => installNotifyAudioUnlock(), []);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-notifications", page, status, channel, q],
@@ -56,10 +61,34 @@ export default function AdminNotificationsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-brand-black">Notifications</h1>
-        <p className="mt-1 text-sm text-brand-black/60">Delivery status for customer order and account notifications.</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold text-brand-black">Notifications</h1>
+          <p className="mt-1 text-sm text-brand-black/60">Delivery status for customer order and account notifications.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundOn((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-[12px] font-semibold transition ${soundOn ? "border-[#7ACD5D]/30 bg-[#F2FAEE] text-[#3F6A33]" : "border-black/10 bg-white text-brand-black/65 hover:bg-black/[0.02]"}`}
+            aria-pressed={soundOn}
+            title={soundOn ? "In-app sound on" : "In-app sound off"}
+          >
+            {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+            {soundOn ? "Sound on" : "Sound off"}
+          </button>
+          <button
+            type="button"
+            onClick={async () => { const p = await requestBrowserNotificationPermission(); setBrowserPerm(p); }}
+            className="inline-flex items-center gap-2 rounded-full border border-black/10 bg-white px-3 py-2 text-[12px] font-semibold text-brand-black/70 hover:bg-black/[0.02]"
+            title="Browser desktop notifications are controlled by your browser/OS settings"
+          >
+            {browserPerm === "granted" ? <BellRing size={14} /> : <Bell size={14} />}
+            {browserPerm === "granted" ? "Desktop alerts on" : browserPerm === "denied" ? "Desktop alerts blocked" : "Enable desktop alerts"}
+          </button>
+        </div>
       </div>
+      <p className="text-[11px] text-brand-black/45">In-app sound plays after you interact with this page. Desktop alert sound/visibility depends on browser and OS notification settings.</p>
 
       <div className="grid gap-3 rounded-2xl border border-black/10 bg-white p-4 md:grid-cols-4">
         <input value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} placeholder="Search reference, type, title" className="h-10 rounded-xl border border-black/10 px-3 text-sm outline-none focus:border-accent/40" />

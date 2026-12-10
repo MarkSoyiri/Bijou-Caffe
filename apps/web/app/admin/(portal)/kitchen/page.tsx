@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, BellOff, CheckCircle2, ChefHat, Clock3, Loader2, Package, RefreshCw, Truck, UtensilsCrossed, Volume2, VolumeX } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { getNotifySoundEnabled, installNotifyAudioUnlock, playNotifySound, setNotifySoundEnabled } from "@/lib/notify-sound";
 
 type OrderItem = {
   name: string;
@@ -50,27 +51,6 @@ function urgency(mins: number): "normal" | "near" | "overdue" {
   return "normal";
 }
 
-function playBeep() {
-  try {
-    const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 880;
-    gain.gain.value = 0.06;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
-    osc.stop(ctx.currentTime + 0.24);
-    osc.onended = () => { ctx.close().catch(() => {}); };
-  } catch {
-    // Audio may be blocked; ignore.
-  }
-}
-
 export default function KitchenPage() {
   const { push } = useToast();
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
@@ -81,10 +61,7 @@ export default function KitchenPage() {
   const [error, setError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(0);
   useEffect(() => { setNowMs(Date.now()); }, []);
-  const [soundOn, setSoundOn] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("bijou-kitchen-sound") === "1";
-  });
+  const [soundOn, setSoundOn] = useState<boolean>(() => getNotifySoundEnabled("kitchen"));
   const [newOrderFlash, setNewOrderFlash] = useState(0);
   const knownIdsRef = useRef<Set<string> | null>(null);
   const mountedRef = useRef(true);
@@ -98,8 +75,10 @@ export default function KitchenPage() {
   }, []);
 
   useEffect(() => {
-    try { window.localStorage.setItem("bijou-kitchen-sound", soundOn ? "1" : "0"); } catch {}
+    setNotifySoundEnabled("kitchen", soundOn);
   }, [soundOn]);
+
+  useEffect(() => installNotifyAudioUnlock(), []);
 
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
@@ -115,7 +94,7 @@ export default function KitchenPage() {
         const addedNew = added.filter((o) => (COLUMNS[0].statuses as readonly string[]).includes(o.orderStatus));
         if (addedNew.length > 0) {
           setNewOrderFlash(Date.now());
-          if (soundOn) playBeep();
+          if (soundOn) void playNotifySound("kitchen");
         }
       }
       knownIdsRef.current = nextIds;
