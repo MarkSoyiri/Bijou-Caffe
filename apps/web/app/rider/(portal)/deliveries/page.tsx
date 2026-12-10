@@ -24,7 +24,7 @@ type Delivery = {
     delivery?: {
       address?: string | null;
       instructions?: string | null;
-      mapLocation?: { lat: number; lng: number; accuracy?: number | null; source?: string | null; capturedAt?: string | null } | null;
+      mapLocation?: { lat: number; lng: number; accuracy?: number | null; source?: string | null; capturedAt?: string | null; label?: string | null } | null;
     } | null;
     items?: Array<{ name: string; quantity: number }>;
   } | null;
@@ -280,7 +280,7 @@ export default function RiderDeliveriesPage() {
                               {hasCoords && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF8E8] px-2 py-0.5 text-[10px] font-semibold text-[#3F7A2D] ring-1 ring-[#7ACD5D]/20">GPS shared</span>}
                             </div>
                             <p className="mt-1.5 text-[12px] leading-5 text-brand-black/55">
-                              {hasCoords ? "Exact destination pinned by the customer." : "No GPS pin for this order. Use the written address."}
+                              {hasCoords ? (loc?.label || "Exact destination pinned by the customer.") : "No GPS pin for this order. Use the written address."}
                             </p>
                           </div>
                           {mapsUrl && (
@@ -303,7 +303,8 @@ export default function RiderDeliveriesPage() {
                                 <DeliveryLocationMap value={{ lat: loc!.lat, lng: loc!.lng }} interactive={false} heightClassName="h-44" />
                                 <p className="text-[11px] text-brand-black/45">
                                   Pinned location: {loc!.lat.toFixed(5)}, {loc!.lng.toFixed(5)}
-                                  {typeof loc!.accuracy === "number" ? ` • ~${Math.round(loc!.accuracy)}m accuracy` : ""}
+                                  {typeof loc!.accuracy === "number" ? ` · ~${Math.round(loc!.accuracy)}m accuracy` : ""}
+                                  {loc!.label ? ` · ${loc!.label}` : ""}
                                 </p>
                               </div>
                             )}

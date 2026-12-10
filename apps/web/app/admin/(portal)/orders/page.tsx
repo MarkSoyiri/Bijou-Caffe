@@ -352,7 +352,7 @@ export default function AdminOrdersPage() {
                                 <div>
                                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-black/45">Delivery location</p>
                                   <p className="mt-1 text-xs text-brand-black/70">
-                                    {hasCoords ? `GPS pin shared (${loc.source === "MAP" ? "map pin" : "device GPS"})` : "No GPS pin shared for this order."}
+                                    {hasCoords ? ((loc as any).label || `GPS pin shared (${loc.source === "MAP" ? "map pin" : "device GPS"})`) : "No GPS pin shared for this order."}
                                   </p>
                                 </div>
                                 {mapsUrl && (

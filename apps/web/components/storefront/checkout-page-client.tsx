@@ -26,7 +26,8 @@ const STEPS: { id: Step; label: string }[] = [
 ];
 
 const CHECKOUT_DRAFT_KEY = "bijou-checkout-draft";
-type DeliveryMapLocation = { lat: number; lng: number; accuracy: number | null; source: "GPS" | "MAP"; capturedAt: string | null };
+type DeliveryMapLocation = { lat: number; lng: number; accuracy: number | null; source: "GPS" | "MAP"; capturedAt: string | null; label?: string | null };
+type LocationSearchResult = { placeId: string; displayName: string; lat: number; lng: number; area?: string; addressLine?: string };
 type LocationMode = "GPS" | "MAP" | "MANUAL";
 type CheckoutDraft = {
   fulfilment: Fulfilment;
@@ -89,6 +90,11 @@ export function CheckoutPageClient() {
   const [locError, setLocError] = useState<string | null>(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
   const [deliveryFeePesewas, setDeliveryFeePesewas] = useState<number | null>(null);
+  const [locationQuery, setLocationQuery] = useState("");
+  const [locationResults, setLocationResults] = useState<LocationSearchResult[]>([]);
+  const [locationSearchLoading, setLocationSearchLoading] = useState(false);
+  const [locationSearchError, setLocationSearchError] = useState<string | null>(null);
+  const [locationSearchTouched, setLocationSearchTouched] = useState(false);
 
   const deliveryFee = fulfilment === "DELIVERY" ? 0 : 0; // display only; server is authoritative
   const promoDiscount = appliedPromo?.discountPesewas ?? 0;
@@ -161,13 +167,16 @@ export function CheckoutPageClient() {
       if (typeof draft.promoCode === "string") setPromoCode(draft.promoCode);
       if (draft.locationMode === "GPS" || draft.locationMode === "MAP" || draft.locationMode === "MANUAL") setLocationMode(draft.locationMode);
       if (draft.mapLocation && typeof draft.mapLocation.lat === "number" && typeof draft.mapLocation.lng === "number") {
+        const label = typeof (draft.mapLocation as any).label === "string" ? (draft.mapLocation as any).label : null;
         setMapLocation({
           lat: draft.mapLocation.lat,
           lng: draft.mapLocation.lng,
           accuracy: typeof draft.mapLocation.accuracy === "number" ? draft.mapLocation.accuracy : null,
           source: draft.mapLocation.source === "MAP" ? "MAP" : "GPS",
           capturedAt: typeof draft.mapLocation.capturedAt === "string" ? draft.mapLocation.capturedAt : null,
+          label,
         });
+        if (label) setLocationQuery(String(label).split(",").slice(0, 2).join(", ").trim());
         setLocStatus("ready");
       }
       if (draft.step && [1,2,3,4].includes(draft.step)) {
@@ -212,6 +221,8 @@ export function CheckoutPageClient() {
     setMapLocation(null);
     setLocStatus("idle");
     setLocError(null);
+    setLocationResults([]);
+    setLocationSearchError(null);
   }
 
   function useCurrentLocation() {
@@ -250,15 +261,84 @@ export function CheckoutPageClient() {
   }
 
   function onMapPick(point: { lat: number; lng: number }) {
-    setMapLocation({
+    setMapLocation((prev) => ({
       lat: point.lat,
       lng: point.lng,
       accuracy: null,
       source: "MAP",
       capturedAt: new Date().toISOString(),
+      label: prev?.label ?? null,
+    }));
+    setLocStatus("ready");
+    setLocError(null);
+  }
+
+  useEffect(() => {
+    if (!showLocationModal) return;
+    const q = locationQuery.trim();
+    if (q.length < 3) {
+      setLocationResults([]);
+      setLocationSearchLoading(false);
+      setLocationSearchError(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLocationSearchLoading(true);
+      setLocationSearchError(null);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&countrycodes=gh&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { signal: controller.signal, headers: { "Accept": "application/json" } });
+        if (!res.ok) throw new Error("Search unavailable");
+        const rows = (await res.json()) as Array<any>;
+        const mapped: LocationSearchResult[] = (Array.isArray(rows) ? rows : []).map((r) => {
+          const a = r.address || {};
+          const area = a.suburb || a.neighbourhood || a.city_district || a.quarter || a.hamlet || a.town || a.city || a.village || "";
+          const road = a.road || a.pedestrian || a.footway || a.street || "";
+          const house = a.house_number ? String(a.house_number) : "";
+          const addressLine = [house, road].filter(Boolean).join(" ").trim();
+          return {
+            placeId: String(r.place_id ?? `${r.lat}-${r.lon}`),
+            displayName: String(r.display_name || "").trim(),
+            lat: Number(r.lat),
+            lng: Number(r.lon),
+            area: String(area || "").trim() || undefined,
+            addressLine: addressLine || undefined,
+          };
+        }).filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng) && r.displayName);
+        setLocationResults(mapped);
+      } catch (err: any) {
+        if (err?.name === "AbortError") return;
+        setLocationSearchError("Could not load location suggestions. You can still use the map or GPS.");
+        setLocationResults([]);
+      } finally {
+        if (!controller.signal.aborted) setLocationSearchLoading(false);
+      }
+    }, 450);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [locationQuery, showLocationModal]);
+
+  function selectSearchResult(result: LocationSearchResult) {
+    setLocationMode("MAP");
+    setMapLocation({
+      lat: result.lat,
+      lng: result.lng,
+      accuracy: null,
+      source: "MAP",
+      capturedAt: new Date().toISOString(),
+      label: result.displayName,
     });
     setLocStatus("ready");
     setLocError(null);
+    setLocationResults([]);
+    setLocationSearchTouched(false);
+    setLocationQuery(result.displayName.split(",").slice(0, 2).join(", ").trim() || result.displayName);
+    // Prefill helpful fields without overwriting meaningful user input.
+    setForm((prev) => ({
+      ...prev,
+      address: prev.address.trim().length >= 5 ? prev.address : (result.addressLine || result.displayName.split(",").slice(0, 3).join(", ").trim() || prev.address),
+      area: prev.area.trim() ? prev.area : (result.area || prev.area),
+    }));
   }
 
   function validateStep(target: Step): Record<string, string> {
@@ -347,6 +427,7 @@ export function CheckoutPageClient() {
                       accuracy: mapLocation.accuracy,
                       source: mapLocation.source,
                       capturedAt: mapLocation.capturedAt,
+                      label: mapLocation.label || "",
                     }
                   : null,
               }
@@ -486,9 +567,9 @@ export function CheckoutPageClient() {
                           <div className="min-w-0">
                             <p className="text-sm font-semibold text-ink">Delivery location added</p>
                             <p className="mt-1 text-[12px] text-espresso/55">
-                              {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
-                              {typeof mapLocation.accuracy === "number" ? ` • ~${Math.round(mapLocation.accuracy)}m` : ""}
+                              {mapLocation.label ? mapLocation.label : `${mapLocation.lat.toFixed(5)}, ${mapLocation.lng.toFixed(5)}`}
                             </p>
+                            {mapLocation.label ? <p className="mt-0.5 text-[11px] text-espresso/45">{mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}</p> : null}
                           </div>
                           <div className="flex items-center gap-2">
                             <button type="button" onClick={() => setShowLocationModal(true)} className="inline-flex min-h-[40px] items-center rounded-full border border-line bg-white px-4 py-2 text-[12px] font-semibold text-ink hover:bg-cream">Change location</button>
@@ -807,6 +888,53 @@ export function CheckoutPageClient() {
             </div>
 
             <div className="space-y-4 px-5 py-5 sm:px-6">
+              <div>
+                <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/50" htmlFor="location-search">Search for your location</label>
+                <div className="relative">
+                  <MapPin size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-espresso/40" />
+                  <input
+                    id="location-search"
+                    type="text"
+                    value={locationQuery}
+                    onChange={(e) => { setLocationQuery(e.target.value); setLocationSearchTouched(true); }}
+                    placeholder="Search your area, street, landmark or building..."
+                    className="h-12 w-full rounded-2xl border border-line bg-white pl-11 pr-4 text-sm text-ink outline-none transition placeholder:text-muted/60 focus:border-forest/40 focus:ring-4 focus:ring-leaf/20"
+                    autoComplete="off"
+                  />
+                  {locationSearchLoading && <Loader2 size={15} className="absolute right-4 top-1/2 -translate-y-1/2 animate-spin text-forest" />}
+                </div>
+                {locationSearchTouched && locationQuery.trim().length >= 3 && (locationSearchError || locationResults.length > 0 || (!locationSearchLoading && locationResults.length === 0)) && (
+                  <div className="mt-2 overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
+                    {locationSearchError ? (
+                      <p className="px-4 py-3 text-[12px] text-amber-800">{locationSearchError}</p>
+                    ) : locationResults.length > 0 ? (
+                      <ul className="max-h-56 overflow-y-auto py-1">
+                        {locationResults.map((r) => (
+                          <li key={r.placeId}>
+                            <button
+                              type="button"
+                              onClick={() => selectSearchResult(r)}
+                              className="flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-cream/50"
+                            >
+                              <MapPin size={14} className="mt-0.5 shrink-0 text-forest" />
+                              <span className="min-w-0">
+                                <span className="block text-[13px] font-medium text-ink">{r.displayName.split(",").slice(0, 2).join(",")}</span>
+                                <span className="mt-0.5 block truncate text-[11px] text-espresso/55">{r.displayName}</span>
+                              </span>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : !locationSearchLoading ? (
+                      <p className="px-4 py-3 text-[12px] text-espresso/55">No matching locations found in Ghana. Try a nearby landmark, area name, or place the pin on the map.</p>
+                    ) : null}
+                  </div>
+                )}
+                {locationQuery.trim().length > 0 && locationQuery.trim().length < 3 && (
+                  <p className="mt-2 text-[11px] text-espresso/45">Type at least 3 characters to search.</p>
+                )}
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <button type="button" onClick={useCurrentLocation} className={`rounded-2xl border p-4 text-left transition ${locationMode === "GPS" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/25"}`}>
                   <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${locationMode === "GPS" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><Crosshair size={18} /></span>
@@ -842,11 +970,13 @@ export function CheckoutPageClient() {
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7ACD5D]/20 text-[#4f7a3a]"><Check size={12} strokeWidth={2.5} /></span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#3f6a33]">Location selected</p>
-                      <p className="mt-1 text-[12px] text-espresso/60">
+                      {mapLocation.label ? <p className="mt-1 text-[12px] leading-5 text-espresso/75">{mapLocation.label}</p> : null}
+                      <p className="mt-1 text-[11px] text-espresso/55">
                         {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
-                        {typeof mapLocation.accuracy === "number" ? ` • Accuracy ~${Math.round(mapLocation.accuracy)}m` : ""}
-                        {mapLocation.source === "MAP" ? " • Pinned on map" : " • From your device"}
+                        {typeof mapLocation.accuracy === "number" ? ` \u00b7 Accuracy ~${Math.round(mapLocation.accuracy)}m` : ""}
+                        {mapLocation.source === "MAP" ? " \u00b7 Pinned on map" : " \u00b7 From your device"}
                       </p>
+                      <p className="mt-1 text-[11px] text-espresso/45">Drag the pin or tap the map to fine-tune the exact spot before confirming.</p>
                     </div>
                   </div>
                 </div>

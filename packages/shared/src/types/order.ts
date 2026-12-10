@@ -40,6 +40,7 @@ export interface DeliveryMapLocation {
   accuracy?: number | null;
   source?: "GPS" | "MAP" | null;
   capturedAt?: string | null;
+  label?: string | null;
 }
 
 export interface DeliveryDetails {

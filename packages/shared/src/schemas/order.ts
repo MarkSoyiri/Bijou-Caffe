@@ -14,6 +14,7 @@ export const deliveryMapLocationSchema = z.object({
   accuracy: z.number().finite().positive().max(100000).nullable().optional().default(null),
   source: z.enum(["GPS", "MAP"]).optional().default("GPS"),
   capturedAt: z.string().datetime().nullable().optional().default(null),
+  label: z.string().trim().max(300).optional().default(""),
 });
 
 export const deliveryDetailsSchema = z.object({
