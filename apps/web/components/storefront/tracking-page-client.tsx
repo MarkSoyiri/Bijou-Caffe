@@ -95,6 +95,8 @@ export function TrackingPageClient({ reference }: { reference: string }) {
   const [phoneNeeded, setPhoneNeeded] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
@@ -155,6 +157,27 @@ export function TrackingPageClient({ reference }: { reference: string }) {
       }
     } finally {
       setRetrying(false);
+    }
+  }
+
+  async function cancelOrder() {
+    if (!tracking || cancelling) return;
+    if (!window.confirm("Cancel this unpaid order? This cannot be undone.")) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await apiFetch(`/orders/${encodeURIComponent(tracking.reference)}/cancel`, { method: "POST" });
+      await load(phone || undefined, true);
+    } catch (err) {
+      const msg = err instanceof ApiClientError ? err.message : "Unable to cancel this order right now.";
+      if (err instanceof ApiClientError && err.status === 403) {
+        setPhoneNeeded(true);
+        setCancelError("Enter the phone number used for this order, then try again.");
+      } else {
+        setCancelError(msg);
+      }
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -283,11 +306,13 @@ export function TrackingPageClient({ reference }: { reference: string }) {
 
       {tracking.payment.status !== "SUCCESS" && tracking.orderStatus === "PENDING_PAYMENT" && (
         <div className="mt-4 rounded-[1.25rem] border border-amber-200 bg-amber-50/50 p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-700">Payment required</p>
-          <p className="mt-2 text-sm text-espresso/70">Your order is saved. Complete payment to confirm it.</p>
-          <div className="mt-3 flex items-center justify-between gap-3 text-sm">
-            <span className="text-espresso/55">Amount</span>
-            <span className="font-semibold text-ink">{formatGhs(tracking.totalPesewas)}</span>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-amber-700">{(tracking.payment.status === "FAILED" || tracking.payment.status === "ABANDONED") ? "Payment not completed" : "Awaiting payment"}</p>
+          <p className="mt-2 text-sm font-medium text-ink">{(tracking.payment.status === "FAILED" || tracking.payment.status === "ABANDONED") ? "Payment not completed" : "Your order has been received!"}</p>
+          <p className="mt-1 text-sm text-espresso/70">{(tracking.payment.status === "FAILED" || tracking.payment.status === "ABANDONED") ? "Your payment wasn\u2019t completed. Your order is still saved, but it hasn\u2019t been confirmed. Please try again to complete your order." : "We\u2019ve received your order, but it isn\u2019t confirmed yet. Please complete your payment to confirm your order."}</p>
+          <div className="mt-3 space-y-1.5 text-sm">
+            <div className="flex items-center justify-between gap-3"><span className="text-espresso/55">Order reference</span><span className="font-semibold text-ink">{tracking.reference}</span></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-espresso/55">Payment status</span><span className="font-semibold text-amber-800">Awaiting Payment</span></div>
+            <div className="flex items-center justify-between gap-3"><span className="text-espresso/55">Amount due</span><span className="font-semibold text-ink">{formatGhs(tracking.totalPesewas)}</span></div>
           </div>
           {phoneNeeded && (
             <div className="mt-3">
@@ -296,8 +321,12 @@ export function TrackingPageClient({ reference }: { reference: string }) {
             </div>
           )}
           {retryError && <p className="mt-2 text-sm text-red-600">{retryError}</p>}
-          <button type="button" onClick={retryPayment} disabled={retrying} className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60 [touch-action:manipulation]">
-            {retrying ? "Starting..." : "Pay now"}
+          {cancelError && <p className="mt-2 text-sm text-red-600">{cancelError}</p>}
+          <button type="button" onClick={retryPayment} disabled={retrying || cancelling} className="mt-4 inline-flex w-full items-center justify-center rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60 [touch-action:manipulation]">
+            {retrying ? "Starting..." : "Complete Payment"}
+          </button>
+          <button type="button" onClick={cancelOrder} disabled={cancelling || retrying} className="mt-2 inline-flex w-full items-center justify-center rounded-full border border-line px-6 py-3 text-sm font-semibold text-espresso/70 transition hover:bg-cream disabled:opacity-60 [touch-action:manipulation]">
+            {cancelling ? "Cancelling..." : "Cancel Order"}
           </button>
         </div>
       )}

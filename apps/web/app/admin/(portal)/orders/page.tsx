@@ -172,10 +172,10 @@ export default function AdminOrdersPage() {
     const events: { label: string; at: string; detail?: string }[] = [];
     for (const h of o.statusHistory || []) {
       const labels: any = {
-        AWAITING_CONFIRMATION: "Order placed / awaiting confirmation", CONFIRMED: "Order accepted/confirmed", PREPARING: "Preparation started",
+        AWAITING_CONFIRMATION: "Payment received / awaiting confirmation", CONFIRMED: "Order accepted/confirmed", PREPARING: "Preparation started",
         READY_FOR_COLLECTION: "Order ready for collection", READY_FOR_PICKUP: "Order ready for pickup", RIDER_ASSIGNED: "Rider assigned",
         RIDER_ACCEPTED: "Rider accepted", COLLECTED: "Order collected by rider", OUT_FOR_DELIVERY: "Out for delivery", DELIVERED: "Delivery completed",
-        CUSTOMER_COLLECTED: "Customer collected", COMPLETED: "Order completed", CANCELLED: "Order cancelled", DELIVERY_FAILED: "Delivery failed", PENDING_PAYMENT: "Payment pending"
+        CUSTOMER_COLLECTED: "Customer collected", COMPLETED: "Order completed", CANCELLED: "Order cancelled", DELIVERY_FAILED: "Delivery failed", PENDING_PAYMENT: "Awaiting payment (unpaid)"
       };
       events.push({ label: labels[h.status] || statusLabel(h.status), at: h.createdAt, detail: [h.actorRole, h.note].filter(Boolean).join(" � ") || undefined });
     }

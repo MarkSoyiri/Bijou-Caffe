@@ -43,7 +43,7 @@ export function CheckoutVerifyClient() {
 
         if (data.verified || data.order.payment.status === "SUCCESS") {
           setState("success");
-          setMessage("Payment confirmed. Your order has been received.");
+          setMessage("Your payment was successful and your order is now confirmed. We\u2019re getting everything ready for you!");
           return;
         }
         if (data.order.orderStatus === "CANCELLED") {
@@ -53,7 +53,7 @@ export function CheckoutVerifyClient() {
         }
         if (data.order.payment.status === "FAILED" || data.order.payment.status === "ABANDONED") {
           setState("failed");
-          setMessage("Your payment wasn't completed. Your order is still saved, and you can try again whenever you're ready.");
+          setMessage("Your payment wasn\u2019t completed. Your order is still saved, but it hasn\u2019t been confirmed. Please try again to complete your order.");
           return;
         }
         attempts += 1;
@@ -136,11 +136,11 @@ export function CheckoutVerifyClient() {
     <XCircle size={28} className="text-red-600" />;
 
   const title =
-    state === "success" ? "Order confirmed." :
-    state === "pending" ? "Payment pending." :
-    state === "failed" ? "Payment not completed." :
-    state === "cancelled" ? "Order cancelled." :
-    "Checking payment.";
+    state === "success" ? "Your order is confirmed!" :
+    state === "pending" ? "Payment pending" :
+    state === "failed" ? "Payment not completed" :
+    state === "cancelled" ? "Order cancelled" :
+    "Checking payment";
 
   return (
     <div className="container-bijou pb-16 pt-10 sm:pt-14">
@@ -162,7 +162,7 @@ export function CheckoutVerifyClient() {
             <div className="grid gap-3 text-sm sm:grid-cols-2">
               <div><p className="text-espresso/50">Order reference</p><p className="font-semibold text-ink">{order.reference}</p></div>
               <div><p className="text-espresso/50">Payment reference</p><p className="font-semibold text-ink">{order.payment.reference}</p></div>
-              <div><p className="text-espresso/50">Payment status</p><p className="font-semibold text-ink">{order.payment.status}</p></div>
+              <div><p className="text-espresso/50">Payment status</p><p className="font-semibold text-ink">{order.payment.status === "SUCCESS" ? "Confirmed" : order.payment.status === "PENDING" ? "Awaiting Payment" : order.payment.status === "FAILED" || order.payment.status === "ABANDONED" ? "Not completed" : order.payment.status}</p></div>
               <div><p className="text-espresso/50">Amount due</p><p className="font-semibold text-ink">{formatGhs(order.totalPesewas)}</p></div>
             </div>
 
