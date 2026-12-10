@@ -1,101 +1,391 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { CheckCircle2, ChevronDown, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
+import { DeliveryProgress, EmptyState, ListSkeleton, StatusBadge } from "@/components/rider/rider-ui";
 
-const NEXT: Record<string, {status:string; label:string}[]> = {
-  ACCEPTED: [{status:"RIDER_ARRIVED", label:"Arrived at restaurant"}],
-  RIDER_ARRIVED: [{status:"COLLECTED", label:"Order collected"}],
-  COLLECTED: [{status:"OUT_FOR_DELIVERY", label:"Start delivery"}],
-  OUT_FOR_DELIVERY: [{status:"DELIVERED", label:"Mark delivered"}, {status:"FAILED", label:"Mark failed"}],
+type Delivery = {
+  id: string;
+  orderReference: string;
+  status: string;
+  assignedAt?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+  dropoffLocation?: { address?: string | null } | null;
+  order?: {
+    totalPesewas?: number;
+    customer?: { fullName?: string | null; phone?: string | null } | null;
+    delivery?: { address?: string | null; instructions?: string | null } | null;
+    items?: Array<{ name: string; quantity: number }>;
+  } | null;
 };
+
+const NEXT_ACTIONS: Record<string, Array<{ status: string; label: string; tone: "primary" | "danger" }>> = {
+  ACCEPTED: [{ status: "RIDER_ARRIVED", label: "I’ve arrived at the cafe", tone: "primary" }],
+  RIDER_ARRIVED: [{ status: "COLLECTED", label: "Confirm collection", tone: "primary" }],
+  COLLECTED: [{ status: "OUT_FOR_DELIVERY", label: "Start delivery", tone: "primary" }],
+  OUT_FOR_DELIVERY: [
+    { status: "DELIVERED", label: "Mark delivered", tone: "primary" },
+    { status: "FAILED", label: "Report issue", tone: "danger" },
+  ],
+};
+
+const ACTIVE = new Set(["ASSIGNED", "ACCEPTED", "RIDER_ARRIVED", "COLLECTED", "OUT_FOR_DELIVERY"]);
 
 export default function RiderDeliveriesPage() {
   const { push } = useToast();
-  const [deliveries, setDeliveries] = useState<any[]>([]);
+  const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [confirming, setConfirming] = useState<{ id: string; status: string } | null>(null);
+  const [note, setNote] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [failureReason, setFailureReason] = useState("");
 
-  async function load() {
-    setLoading(true);
-    try { const d = await apiFetch<{ deliveries: any[] }>("/rider/deliveries"); setDeliveries(d.deliveries); }
-    catch (e: any) { push(e?.message || "Failed to load deliveries", "error"); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { load(); const id = setInterval(load, 15000); return () => clearInterval(id); }, []);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    setError(null);
+    try {
+      const d = await apiFetch<{ deliveries: Delivery[] }>("/rider/deliveries");
+      setDeliveries(Array.isArray(d.deliveries) ? d.deliveries : []);
+    } catch (e: any) {
+      const msg = e?.message || "Failed to load deliveries";
+      setError(msg);
+      if (silent) push(msg, "error");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [push]);
 
-  async function act(key: string, fn: () => Promise<any>) {
+  useEffect(() => {
+    void load();
+    const id = window.setInterval(() => { void load(true); }, 15000);
+    return () => window.clearInterval(id);
+  }, [load]);
+
+  const activeDeliveries = useMemo(
+    () => deliveries.filter((d) => ACTIVE.has(d.status)).sort((a, b) => {
+      const prio = (s: string) => (s === "ASSIGNED" ? 0 : s === "OUT_FOR_DELIVERY" ? 1 : s === "COLLECTED" ? 2 : s === "RIDER_ARRIVED" ? 3 : 4);
+      const pa = prio(a.status); const pb = prio(b.status);
+      if (pa !== pb) return pa - pb;
+      return +new Date(b.updatedAt || b.createdAt || 0) - +new Date(a.updatedAt || a.createdAt || 0);
+    }),
+    [deliveries],
+  );
+
+  async function runAction(key: string, fn: () => Promise<any>, successMessage: string) {
     setBusy(key);
-    try { await fn(); push("Updated", "success"); await load(); }
-    catch (e: any) { push(e?.message || "Action failed", "error"); }
-    finally { setBusy(null); }
+    try {
+      await fn();
+      push(successMessage, "success");
+      setConfirming(null);
+      setNote("");
+      setRecipientName("");
+      setFailureReason("");
+      await load(true);
+    } catch (e: any) {
+      push(e?.message || "Action failed", "error");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function accept(id: string) {
+    await runAction(`${id}:accept`, () => apiFetch(`/rider/deliveries/${id}/accept`, { method: "POST" }), "Assignment accepted");
+  }
+
+  async function reject(id: string) {
+    const reason = window.prompt("Reason for rejection (optional)") || "";
+    await runAction(`${id}:reject`, () => apiFetch(`/rider/deliveries/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }), "Assignment rejected");
+  }
+
+  async function submitStatus(delivery: Delivery, status: string) {
+    if (status === "FAILED") {
+      const reason = failureReason.trim();
+      if (!reason) { push("Please enter a failure reason", "error"); return; }
+      await runAction(`${delivery.id}:${status}`, () => apiFetch(`/rider/deliveries/${delivery.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, reason, note: note.trim() || undefined }),
+      }), "Delivery marked as failed");
+      return;
+    }
+    if (status === "DELIVERED") {
+      const proof: Record<string, string> = {};
+      if (recipientName.trim()) proof.recipientName = recipientName.trim();
+      await runAction(`${delivery.id}:${status}`, () => apiFetch(`/rider/deliveries/${delivery.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, proof, note: note.trim() || undefined }),
+      }), "Delivery completed");
+      return;
+    }
+    await runAction(`${delivery.id}:${status}`, () => apiFetch(`/rider/deliveries/${delivery.id}/status`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    }), status === "RIDER_ARRIVED" ? "Arrival confirmed" : status === "COLLECTED" ? "Collection confirmed" : "Status updated");
   }
 
   async function sendLocation() {
-    if (!navigator.geolocation) return push("Geolocation not supported", "error");
-    setBusy("loc");
+    if (!navigator.geolocation) { push("Geolocation is not supported on this device", "error"); return; }
+    setBusy("location");
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
         await apiFetch("/rider/location", { method: "POST", body: JSON.stringify({ lat: pos.coords.latitude, lng: pos.coords.longitude }) });
         push("Location updated", "success");
-      } catch (e: any) { push(e?.message || "Location update failed", "error"); }
-      finally { setBusy(null); }
-    }, (err) => { setBusy(null); push(err.message || "Location permission denied", "error"); }, { enableHighAccuracy: true, timeout: 10000 });
+      } catch (e: any) {
+        push(e?.message || "Location update failed", "error");
+      } finally {
+        setBusy(null);
+      }
+    }, (err) => {
+      setBusy(null);
+      push(err.message || "Location permission denied", "error");
+    }, { enableHighAccuracy: true, timeout: 10000 });
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-display text-3xl">Deliveries</h1>
-        <button onClick={sendLocation} disabled={busy==="loc"} className="rounded-xl border border-black/10 px-3 py-2 text-sm bg-white disabled:opacity-50">{busy==="loc"?"Sending...":"Send location"}</button>
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-black/40">Deliveries</p>
+          <h1 className="mt-1 font-display text-4xl tracking-[0.01em] text-brand-black">Active deliveries</h1>
+          <p className="mt-2 text-sm text-brand-black/55">Handle assignments and update each delivery as you go.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => void load()}
+            disabled={loading || busy === "location"}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-black/10 bg-white px-4 py-2 text-[13px] font-semibold text-brand-black/75 hover:bg-black/[0.02] disabled:opacity-50"
+          >
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+          <button
+            onClick={sendLocation}
+            disabled={busy === "location"}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-brand-black px-4 py-2 text-[13px] font-semibold text-white hover:bg-brand-black/90 disabled:opacity-50"
+          >
+            <Navigation size={15} />
+            {busy === "location" ? "Sending..." : "Send location"}
+          </button>
+        </div>
       </div>
-      {loading ? <p className="text-sm text-brand-black/60">Loading...</p> : deliveries.length === 0 ? <p className="text-sm text-brand-black/60">No deliveries assigned yet.</p> : deliveries.map(d => {
-        const order = d.order;
-        const nexts = NEXT[d.status] || [];
-        return (
-          <div key={d.id} className="rounded-2xl border border-black/10 bg-white p-4 space-y-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs text-brand-black/45">{d.orderReference}</p>
-                <p className="font-semibold text-lg">{d.status}</p>
-                <p className="text-sm text-brand-black/60">{order?.customer?.fullName} · {order?.customer?.phone}</p>
-              </div>
-              <div className="text-right text-sm font-semibold">{formatGhs(order?.totalPesewas || 0)}</div>
-            </div>
-            <div className="text-sm text-brand-black/70">
-              <p><span className="font-medium">Dropoff:</span> {d.dropoffLocation?.address || order?.delivery?.address || "—"}</p>
-              {order?.delivery?.instructions && <p className="mt-1"><span className="font-medium">Instructions:</span> {order.delivery.instructions}</p>}
-            </div>
-            <div className="text-sm text-brand-black/70">
-              <p className="font-medium mb-1">Items</p>
-              {(order?.items || []).map((it:any, idx:number) => <div key={idx}>{it.quantity}× {it.name}</div>)}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {d.status === "ASSIGNED" && <>
-                <button disabled={busy===d.id+"a"} onClick={()=>act(d.id+"a", ()=>apiFetch(`/rider/deliveries/${d.id}/accept`,{method:"POST"}))} className="rounded-xl bg-brand-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Accept</button>
-                <button disabled={busy===d.id+"r"} onClick={()=>{ const reason = prompt("Reason for rejection (optional)") || ""; act(d.id+"r", ()=>apiFetch(`/rider/deliveries/${d.id}/reject`,{method:"POST", body:JSON.stringify({reason})})); }} className="rounded-xl border border-black/10 px-4 py-2 text-sm font-semibold disabled:opacity-50">Reject</button>
-              </>}
-              {nexts.map(n => (
-                <button key={n.status} disabled={busy===d.id+n.status} onClick={()=> {
-                  if (n.status === "FAILED") {
-                    const reason = prompt("Failure reason") || "";
-                    if (!reason.trim()) return;
-                    return act(d.id+n.status, ()=>apiFetch(`/rider/deliveries/${d.id}/status`,{method:"PATCH", body:JSON.stringify({status:n.status, reason})}));
-                  }
-                  if (n.status === "DELIVERED") {
-                    const recipientName = prompt("Recipient name (optional)") || "";
-                    const note = prompt("Delivery note (optional)") || "";
-                    return act(d.id+n.status, ()=>apiFetch(`/rider/deliveries/${d.id}/status`,{method:"PATCH", body:JSON.stringify({status:n.status, proof:{recipientName}, note})}));
-                  }
-                  return act(d.id+n.status, ()=>apiFetch(`/rider/deliveries/${d.id}/status`,{method:"PATCH", body:JSON.stringify({status:n.status})}));
-                }} className="rounded-xl bg-brand-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{n.label}</button>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+
+      {error && !loading && deliveries.length === 0 ? (
+        <div className="rounded-3xl border border-red-100 bg-red-50/60 p-6">
+          <p className="font-display text-2xl text-brand-black">Could not load deliveries</p>
+          <p className="mt-2 text-sm text-brand-black/60">{error}</p>
+          <button onClick={() => void load()} className="mt-4 inline-flex items-center rounded-full bg-brand-black px-5 py-2.5 text-sm font-semibold text-white">Try again</button>
+        </div>
+      ) : loading ? (
+        <ListSkeleton rows={3} />
+      ) : activeDeliveries.length === 0 ? (
+        <EmptyState
+          title="No active deliveries"
+          message="When a delivery is assigned to you, it will appear here with the next action ready."
+          icon={<Package size={22} />}
+        />
+      ) : (
+        <div className="space-y-4">
+          {activeDeliveries.map((d) => {
+            const order = d.order;
+            const customer = order?.customer;
+            const address = d.dropoffLocation?.address || order?.delivery?.address || "Address unavailable";
+            const instructions = order?.delivery?.instructions;
+            const nextActions = NEXT_ACTIONS[d.status] || [];
+            const isExpanded = !!expanded[d.id];
+            const activeConfirm = confirming?.id === d.id ? confirming.status : null;
+
+            return (
+              <article key={d.id} className="overflow-hidden rounded-[28px] border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(8,8,8,0.03)]">
+                <div className="p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand-black/35">{d.orderReference}</p>
+                        <StatusBadge status={d.status} />
+                      </div>
+                      <p className="mt-2 font-display text-[2rem] leading-none tracking-[0.01em] text-brand-black">{formatGhs(order?.totalPesewas || 0)}</p>
+                    </div>
+                    {d.status === "ASSIGNED" && (
+                      <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-800 ring-1 ring-amber-200/80">
+                        Action needed
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-4">
+                    <DeliveryProgress status={d.status} />
+                  </div>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Customer</p>
+                      <p className="mt-1.5 text-sm font-semibold text-brand-black">{customer?.fullName || "Customer"}</p>
+                      {customer?.phone ? (
+                        <a href={`tel:${customer.phone}`} className="mt-1.5 inline-flex min-h-[36px] items-center gap-2 text-sm font-medium text-[#4D8A39] hover:underline">
+                          <Phone size={14} />
+                          {customer.phone}
+                        </a>
+                      ) : (
+                        <p className="mt-1.5 text-sm text-brand-black/40">No phone number</p>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Drop-off</p>
+                      <p className="mt-1.5 flex items-start gap-2 text-sm leading-6 text-brand-black/75">
+                        <MapPin size={15} className="mt-0.5 shrink-0 text-brand-black/35" />
+                        <span className="break-words">{address}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {instructions ? (
+                    <div className="mt-4 rounded-2xl border border-[#E7EFE2] bg-[#F7FAF5] px-3.5 py-3">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#5F7A54]">Delivery instructions</p>
+                      <p className="mt-1.5 text-sm leading-6 text-brand-black/75">{instructions}</p>
+                    </div>
+                  ) : null}
+
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((m) => ({ ...m, [d.id]: !m[d.id] }))}
+                      className="inline-flex items-center gap-2 text-[12px] font-semibold text-brand-black/55 hover:text-brand-black"
+                    >
+                      <ChevronDown size={15} className={`transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                      {isExpanded ? "Hide order items" : `View order items (${(order?.items || []).length})`}
+                    </button>
+                    {isExpanded && (
+                      <div className="mt-3 rounded-2xl bg-[#FAFAF8] px-3.5 py-3">
+                        <ul className="space-y-2">
+                          {(order?.items || []).length === 0 ? (
+                            <li className="text-sm text-brand-black/45">No items available.</li>
+                          ) : (
+                            (order?.items || []).map((it, idx) => (
+                              <li key={`${it.name}-${idx}`} className="flex items-baseline justify-between gap-3 text-sm">
+                                <span className="text-brand-black/75">{it.name}</span>
+                                <span className="shrink-0 font-medium text-brand-black/55">x{it.quantity}</span>
+                              </li>
+                            ))
+                          )}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t border-black/[0.06] bg-[#FCFCFA] px-4 py-4 sm:px-5">
+                  {d.status === "ASSIGNED" && (
+                    <div className="space-y-3">
+                      <p className="text-[12px] text-brand-black/55">New assignment. Accept it to start this delivery.</p>
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <button
+                          onClick={() => void accept(d.id)}
+                          disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
+                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] transition hover:bg-[#8AD96E] disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={16} />
+                          {busy === `${d.id}:accept` ? "Accepting..." : "Accept delivery"}
+                        </button>
+                        <button
+                          onClick={() => void reject(d.id)}
+                          disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
+                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/75 transition hover:bg-black/[0.02] disabled:opacity-50"
+                        >
+                          <XCircle size={16} />
+                          {busy === `${d.id}:reject` ? "Rejecting..." : "Reject"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {d.status !== "ASSIGNED" && nextActions.length > 0 && (
+                    <div className="space-y-3">
+                      <p className="text-[12px] font-medium text-brand-black/55">Next step</p>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        {nextActions.map((a) => (
+                          <button
+                            key={a.status}
+                            onClick={() => {
+                              if (a.status === "DELIVERED" || a.status === "FAILED") {
+                                setConfirming((c) => (c?.id === d.id && c.status === a.status ? null : { id: d.id, status: a.status }));
+                                setNote("");
+                                setRecipientName("");
+                                setFailureReason("");
+                              } else {
+                                void submitStatus(d, a.status);
+                              }
+                            }}
+                            disabled={!!busy}
+                            className={`inline-flex min-h-[46px] items-center justify-center rounded-xl px-5 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${
+                              a.tone === "danger"
+                                ? "border border-red-200 bg-white text-red-700 hover:bg-red-50"
+                                : "bg-brand-black text-white hover:bg-brand-black/90"
+                            }`}
+                          >
+                            {busy === `${d.id}:${a.status}` ? "Updating..." : a.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {activeConfirm === "DELIVERED" && confirming?.id === d.id && (
+                        <div className="rounded-2xl border border-black/10 bg-white p-4">
+                          <p className="text-sm font-semibold text-brand-black">Confirm delivery</p>
+                          <p className="mt-1 text-[12px] leading-5 text-brand-black/55">Add optional details before completing this delivery.</p>
+                          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                            <label className="block">
+                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Recipient name (optional)</span>
+                              <input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" placeholder="Who received it?" />
+                            </label>
+                            <label className="block">
+                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Note (optional)</span>
+                              <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" placeholder="Any delivery note" />
+                            </label>
+                          </div>
+                          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                            <button onClick={() => void submitStatus(d, "DELIVERED")} disabled={busy === `${d.id}:DELIVERED`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] hover:bg-[#8AD96E] disabled:opacity-50">
+                              {busy === `${d.id}:DELIVERED` ? "Completing..." : "Confirm delivered"}
+                            </button>
+                            <button onClick={() => setConfirming(null)} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/70">Cancel</button>
+                          </div>
+                        </div>
+                      )}
+
+                      {activeConfirm === "FAILED" && confirming?.id === d.id && (
+                        <div className="rounded-2xl border border-red-200/80 bg-red-50/40 p-4">
+                          <p className="text-sm font-semibold text-brand-black">Report delivery issue</p>
+                          <p className="mt-1 text-[12px] leading-5 text-brand-black/55">A reason is required so the team can follow up.</p>
+                          <div className="mt-3 grid gap-3">
+                            <label className="block">
+                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Failure reason <span className="text-red-500">*</span></span>
+                              <input value={failureReason} onChange={(e) => setFailureReason(e.target.value)} className="mt-1.5 w-full rounded-xl border border-red-200 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100" placeholder="e.g. Customer unreachable" />
+                            </label>
+                            <label className="block">
+                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Note (optional)</span>
+                              <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" placeholder="Extra details" />
+                            </label>
+                          </div>
+                          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                            <button onClick={() => void submitStatus(d, "FAILED")} disabled={busy === `${d.id}:FAILED`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-50">
+                              {busy === `${d.id}:FAILED` ? "Submitting..." : "Mark as failed"}
+                            </button>
+                            <button onClick={() => setConfirming(null)} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/70">Cancel</button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
