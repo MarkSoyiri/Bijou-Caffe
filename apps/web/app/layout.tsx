@@ -1,5 +1,5 @@
-import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Instrument_Serif, Sora } from "next/font/google";
+﻿import type { Metadata, Viewport } from "next";
+import { Bebas_Neue, Instrument_Serif, Sora, Manrope } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { InitialLoader } from "@/components/ui/initial-loader";
@@ -28,6 +28,13 @@ const body = Sora({
   display: "swap",
 });
 
+const manrope = Manrope({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-manrope",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   applicationName: "BIJOU Caffe",
@@ -44,7 +51,7 @@ export const metadata: Metadata = {
     telephone: false,
   },
   description:
-    "BIJOU is a premium food brand in Kumasi, Ghana — serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",
+    "BIJOU is a premium food brand in Kumasi, Ghana â€” serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",
   openGraph: {
     title: "BIJOU | Premium Food, Delivered",
     description:
@@ -60,7 +67,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${accent.variable} ${body.variable}`}>
+    <html lang="en" className={`${display.variable} ${accent.variable} ${body.variable} ${manrope.variable}`}>
       <head>
         <link rel="preload" as="image" href="/pwa-splash.jpg" fetchPriority="high" />
         <link rel="apple-touch-startup-image" href="/pwa-splash.jpg" />
@@ -77,3 +84,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+

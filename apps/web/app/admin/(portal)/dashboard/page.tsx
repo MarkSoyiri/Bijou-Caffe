@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, Banknote, Clock3, ShoppingBag, TrendingUp, Wallet, PackageCheck, AlertCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
+import { AdminPage, Panel, StatCard, Badge, statusTone, EmptyState } from "@/components/admin/admin-ui";
 
 type DashboardData = {
   stats: {
@@ -17,13 +20,16 @@ type DashboardData = {
   dailyOrders: { date: string; count: number }[];
 };
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="rounded-2xl border border-black/10 bg-white p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-black/80">{label}</p>
-      <p className="mt-3 font-display text-3xl text-brand-black">{value}</p>
-    </div>
-  );
+function formatDayLabel(dateStr: string) {
+  const d = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString(undefined, { weekday: "short" });
+}
+
+function shortDate(dateStr: string) {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 export default function AdminDashboardPage() {
@@ -42,97 +48,169 @@ export default function AdminDashboardPage() {
       .finally(() => setLoading(false));
   }, [push]);
 
-  if (loading) return <div className="p-8 text-sm text-brand-black/75">Loading dashboard...</div>;
-  if (!data) return <div className="p-8 text-sm text-brand-black/75">No dashboard data.</div>;
+  const maxRev = useMemo(() => Math.max(1, ...(data?.dailyRevenue.map((d) => d.revenuePesewas) ?? [1])), [data]);
+  const maxOrders = useMemo(() => Math.max(1, ...(data?.dailyOrders.map((d) => d.count) ?? [1])), [data]);
+  const totalStatus = useMemo(() => Math.max(1, (data?.statusDistribution ?? []).reduce((a, b) => a + b.count, 0)), [data]);
+
+  if (loading) {
+    return (
+      <AdminPage title="Overview" description="A snapshot of Bijou Caffe operations.">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-2xl border border-black/[0.06] bg-white" />)}</div>
+        <div className="grid gap-5 xl:grid-cols-2">{Array.from({ length: 2 }).map((_, i) => <div key={i} className="h-72 animate-pulse rounded-2xl border border-black/[0.06] bg-white" />)}</div>
+      </AdminPage>
+    );
+  }
+
+  if (!data) return <AdminPage title="Overview"><EmptyState title="No dashboard data" description="We couldn't load dashboard metrics right now." /></AdminPage>;
 
   const s = data.stats;
-  const maxRev = Math.max(1, ...data.dailyRevenue.map(d => d.revenuePesewas));
 
   return (
-    <div className="p-6 sm:p-8 space-y-8">
-      <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-black/80">Admin</p>
-        <h1 className="mt-2 font-display text-4xl text-brand-black">Overview</h1>
+    <AdminPage
+      eyebrow="Operations"
+      title="Overview"
+      description="Track orders, revenue, and day-to-day performance across Bijou Caffe."
+      actions={
+        <>
+          <Link href="/admin/orders" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-black/10 bg-white px-4 py-2 text-[13px] font-semibold text-brand-black hover:bg-black/[0.02]">View orders <ArrowUpRight size={14} /></Link>
+          <Link href="/admin/reservations" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#111111] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#2a2a2a]">Reservations</Link>
+        </>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Today's revenue" value={formatGhs(s.todaysRevenuePesewas)} hint="Recorded paid revenue today" icon={<Banknote size={18} />} tone="dark" />
+        <StatCard label="Today's orders" value={s.todaysOrders} hint="Orders placed today" icon={<ShoppingBag size={18} />} />
+        <StatCard label="Active orders" value={s.activeOrders} hint="Currently in progress" icon={<Clock3 size={18} />} tone="green" />
+        <StatCard label="Completed orders" value={s.completedOrders} hint="Successfully fulfilled" icon={<PackageCheck size={18} />} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total Orders" value={s.totalOrders} />
-        <StatCard label="Today's Orders" value={s.todaysOrders} />
-        <StatCard label="Active Orders" value={s.activeOrders} />
-        <StatCard label="Completed Orders" value={s.completedOrders} />
-        <StatCard label="Cancelled Orders" value={s.cancelledOrders} />
-        <StatCard label="Today's Revenue" value={formatGhs(s.todaysRevenuePesewas)} />
-        <StatCard label="Pending Payments" value={s.pendingPayments} />
-        <StatCard label="Avg Order Value" value={formatGhs(s.averageOrderValuePesewas)} />
+        <StatCard label="Pending payments" value={s.pendingPayments} hint="Awaiting payment confirmation" icon={<Wallet size={18} />} />
+        <StatCard label="Average order value" value={formatGhs(s.averageOrderValuePesewas)} hint="Across recorded orders" icon={<TrendingUp size={18} />} />
+        <StatCard label="Cancelled orders" value={s.cancelledOrders} hint="Cancelled or failed" icon={<AlertCircle size={18} />} />
+        <StatCard label="Needs attention" value={s.activeOrders + s.pendingPayments} hint="Active orders + pending payments" icon={<Clock3 size={18} />} />
       </div>
 
       {finance?.overview && (
-        <section className="rounded-2xl border border-black/10 bg-white p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-brand-black">Financial summary</h2>
-              <p className="text-xs text-brand-black/80">Today&apos;s snapshot from real payment and refund records.</p>
-            </div>
-            <a href="/admin/finance" className="text-sm font-semibold text-accent hover:underline">View full finance dashboard</a>
+        <Panel title="Financial snapshot" description="Today's finance summary from real payment and refund records." actions={<Link href="/admin/finance" className="text-[13px] font-semibold text-[#4D8A39] hover:text-[#3E722D]">Open finance</Link>}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="rounded-xl bg-[#F7F7F4] px-4 py-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-black/40">Today's refunds</p><p className="mt-2 font-display text-2xl text-brand-black">{formatGhs(finance.overview.refundTotalsPesewas)}</p></div>
+            <div className="rounded-xl bg-[#F3F9F0] px-4 py-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-black/40">Net revenue</p><p className="mt-2 font-display text-2xl text-brand-black">{formatGhs(finance.overview.netRevenuePesewas)}</p></div>
+            <div className="rounded-xl bg-[#F7F7F4] px-4 py-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-brand-black/40">Recorded discounts</p><p className="mt-2 font-display text-2xl text-brand-black">{formatGhs(finance.overview.discountsGrantedPesewas)}</p></div>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <StatCard label="Today's Refunds" value={formatGhs(finance.overview.refundTotalsPesewas)} />
-            <StatCard label="Today's Net Revenue" value={formatGhs(finance.overview.netRevenuePesewas)} />
-            <StatCard label="Recorded Discounts" value={formatGhs(finance.overview.discountsGrantedPesewas)} />
-          </div>
-        </section>
+        </Panel>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-black/10 bg-white p-5">
-          <h2 className="font-semibold text-brand-black">Daily Revenue</h2>
-          <div className="mt-4 space-y-3">
-            {data.dailyRevenue.length === 0 ? <p className="text-sm text-brand-black/80">No revenue data yet.</p> : data.dailyRevenue.map((d) => (
-              <div key={d.date}>
-                <div className="flex justify-between text-xs text-brand-black/75 mb-1"><span>{d.date}</span><span>{formatGhs(d.revenuePesewas)}</span></div>
-                <div className="h-2 rounded-full bg-black/5"><div className="h-2 rounded-full bg-accent" style={{ width: `${(d.revenuePesewas / maxRev) * 100}%` }} /></div>
+      <div className="grid gap-5 xl:grid-cols-[1.7fr_1fr]">
+        <Panel title="Revenue trend" description="Daily paid revenue over the recent period.">
+          {data.dailyRevenue.length === 0 ? <EmptyState title="No revenue data yet" description="Revenue will appear here once paid orders are recorded." /> : (
+            <div className="space-y-4">
+              <div className="flex h-56 items-end gap-2 sm:gap-3">
+                {data.dailyRevenue.map((d) => {
+                  const h = Math.max(6, (d.revenuePesewas / maxRev) * 100);
+                  return (
+                    <div key={d.date} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
+                      <div className="relative flex h-44 w-full items-end rounded-t-lg bg-[#F3F3EF] px-1 sm:px-2">
+                        <div className="w-full rounded-t-md bg-[#7ACD5D] transition-all group-hover:bg-[#68BA4C]" style={{ height: `${h}%` }} title={`${d.date}: ${formatGhs(d.revenuePesewas)}`} />
+                      </div>
+                      <div className="text-center">
+                        <p className="text-[10px] font-medium text-brand-black/55">{formatDayLabel(d.date)}</p>
+                        <p className="mt-0.5 hidden text-[10px] text-brand-black/35 sm:block">{formatGhs(d.revenuePesewas)}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
-        </section>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-brand-black/45">
+                <span>Highest day: {formatGhs(maxRev)}</span>
+                <span>Total shown: {formatGhs(data.dailyRevenue.reduce((a, b) => a + b.revenuePesewas, 0))}</span>
+              </div>
+            </div>
+          )}
+        </Panel>
 
-        <section className="rounded-2xl border border-black/10 bg-white p-5">
-          <h2 className="font-semibold text-brand-black">Order Status Distribution</h2>
-          <div className="mt-4 space-y-2">
-            {data.statusDistribution.length === 0 ? <p className="text-sm text-brand-black/80">No orders yet.</p> : data.statusDistribution.map((s) => (
-              <div key={s.status} className="flex items-center justify-between text-sm border-b border-black/5 py-2">
-                <span className="text-brand-black/80">{s.status.replaceAll("_", " ")}</span>
-                <span className="font-semibold">{s.count}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Panel title="Order status" description="Current distribution across order states.">
+          {data.statusDistribution.length === 0 ? <EmptyState title="No orders yet" /> : (
+            <div className="space-y-3">
+              {data.statusDistribution.map((row) => (
+                <div key={row.status}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3 text-[12px]">
+                    <span className="truncate text-brand-black/65">{row.status.replaceAll("_", " ")}</span>
+                    <span className="font-semibold tabular-nums text-brand-black">{row.count}</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-black/[0.05]">
+                    <div className="h-1.5 rounded-full bg-[#8C8C84]" style={{ width: `${Math.max(4, (row.count / totalStatus) * 100)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-black/10 bg-white p-5">
-          <h2 className="font-semibold text-brand-black">Popular Items</h2>
-          <div className="mt-4 space-y-2">
-            {data.popularItems.length === 0 ? <p className="text-sm text-brand-black/80">No paid order data yet.</p> : data.popularItems.map((i) => (
-              <div key={i.name} className="flex items-center justify-between text-sm border-b border-black/5 py-2">
-                <span>{i.name}</span><span className="text-brand-black/75">{i.quantity} sold · {formatGhs(i.revenuePesewas)}</span>
-              </div>
-            ))}
-          </div>
-        </section>
+      <div className="grid gap-5 xl:grid-cols-2">
+        <Panel title="Popular items" description="Top-selling items from paid orders.">
+          {data.popularItems.length === 0 ? <EmptyState title="No paid order data yet" /> : (
+            <div className="divide-y divide-black/[0.06]">
+              {data.popularItems.map((item, idx) => {
+                const pct = (item.quantity / Math.max(1, data.popularItems[0].quantity)) * 100;
+                return (
+                  <div key={item.name} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F4F4EF] text-[11px] font-semibold text-brand-black/55">{idx + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="truncate text-[13px] font-medium text-brand-black">{item.name}</p>
+                        <p className="shrink-0 text-[12px] text-brand-black/50">{item.quantity} sold</p>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-3">
+                        <div className="h-1.5 flex-1 rounded-full bg-black/[0.05]"><div className="h-1.5 rounded-full bg-[#7ACD5D]" style={{ width: `${pct}%` }} /></div>
+                        <span className="text-[11px] font-medium text-brand-black/55">{formatGhs(item.revenuePesewas)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Panel>
 
-        <section className="rounded-2xl border border-black/10 bg-white p-5">
-          <h2 className="font-semibold text-brand-black">Recent Orders</h2>
-          <div className="mt-4 space-y-2">
-            {data.recentOrders.length === 0 ? <p className="text-sm text-brand-black/80">No orders yet.</p> : data.recentOrders.map((o: any) => (
-              <div key={o.id} className="flex items-center justify-between text-sm border-b border-black/5 py-2">
-                <div><p className="font-medium">{o.reference}</p><p className="text-xs text-brand-black/80">{o.customer?.fullName}</p></div>
-                <div className="text-right"><p className="font-medium">{formatGhs(o.totalPesewas)}</p><p className="text-xs text-brand-black/80">{o.orderStatus}</p></div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <Panel title="Recent orders" description="Latest order activity." actions={<Link href="/admin/orders" className="text-[13px] font-semibold text-[#4D8A39] hover:text-[#3E722D]">View all</Link>}>
+          {data.recentOrders.length === 0 ? <EmptyState title="No orders yet" /> : (
+            <div className="divide-y divide-black/[0.06]">
+              {data.recentOrders.map((o: any) => (
+                <div key={o.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-[13px] font-semibold text-brand-black">{o.reference}</p>
+                      <Badge tone={statusTone(String(o.orderStatus || ""))}>{String(o.orderStatus || "").replaceAll("_", " ")}</Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-[12px] text-brand-black/45">{o.customer?.fullName || "Customer"}{o.createdAt ? ` · ${shortDate(o.createdAt)}` : ""}</p>
+                  </div>
+                  <p className="shrink-0 text-[13px] font-semibold tabular-nums text-brand-black">{formatGhs(o.totalPesewas)}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
       </div>
-    </div>
+
+      {data.dailyOrders.length > 0 && (
+        <Panel title="Order volume" description="Daily order count over the recent period.">
+          <div className="flex h-40 items-end gap-2 sm:gap-3">
+            {data.dailyOrders.map((d) => {
+              const h = Math.max(6, (d.count / maxOrders) * 100);
+              return (
+                <div key={d.date} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+                  <div className="relative flex h-28 w-full items-end rounded-t-lg bg-[#F3F3EF] px-1 sm:px-2">
+                    <div className="w-full rounded-t-md bg-[#1A1A1A]" style={{ height: `${h}%` }} title={`${d.date}: ${d.count} orders`} />
+                  </div>
+                  <p className="text-[10px] font-medium text-brand-black/55">{formatDayLabel(d.date)}</p>
+                </div>
+              );
+            })}
+          </div>
+        </Panel>
+      )}
+    </AdminPage>
   );
 }

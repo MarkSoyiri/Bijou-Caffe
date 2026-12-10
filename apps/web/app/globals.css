@@ -111,6 +111,10 @@ nav button {
     --admin-border: #d6d6d6;
     --admin-surface: #ffffff;
     color: var(--admin-text);
+    font-family: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  .admin-theme h1, .admin-theme h2, .admin-theme h3, .admin-theme .font-display {
+    letter-spacing: -0.01em;
   }
   .admin-theme .text-muted { color: var(--admin-text-secondary) !important; }
   .admin-theme .border-black\/10 { border-color: rgba(23, 23, 23, 0.14) !important; }
