@@ -645,7 +645,7 @@ export function CheckoutPageClient() {
                 {fulfilment === "DELIVERY" && (
                   <div className="mt-5 rounded-[1.25rem] border border-line/70 bg-paper/40 p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-espresso/45">Delivery location</p>
                         <p className="mt-2 text-sm font-medium text-ink">{form.address || "No address provided"}</p>
                         <p className="mt-1 text-[12px] text-espresso/55">
@@ -655,17 +655,36 @@ export function CheckoutPageClient() {
                       </div>
                       <button type="button" onClick={() => goTo(2)} className="shrink-0 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-espresso/70 hover:bg-cream">Edit</button>
                     </div>
-                    {mapLocation ? (
-                      <div className="mt-4 space-y-3">
-                        <DeliveryLocationMap value={{ lat: mapLocation.lat, lng: mapLocation.lng }} interactive={false} heightClassName="h-44" />
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-espresso/60">
-                          <span>{mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}{typeof mapLocation.accuracy === "number" ? ` • ~${Math.round(mapLocation.accuracy)}m` : ""}</span>
-                          <button type="button" onClick={clearDeliveryLocation} className="font-semibold text-espresso/70 underline underline-offset-2 hover:text-ink">Remove pin</button>
+
+                    <div className="mt-4 border-t border-line/60 pt-3">
+                      {mapLocation ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#edf7e8] text-[#4f7a3a] ring-1 ring-[#7ACD5D]/20">
+                              <MapPin size={14} />
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="text-[13px] font-semibold text-ink">GPS location added</p>
+                                <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[#7ACD5D]" aria-hidden="true" />
+                              </div>
+                              <p className="mt-0.5 text-[12px] text-espresso/55">Exact delivery location shared</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3 pl-9 sm:pl-0">
+                            <button type="button" onClick={() => { goTo(2); setShowLocationModal(true); }} className="text-[12px] font-semibold text-forest underline underline-offset-2 hover:text-forest-deep">Change location</button>
+                            <button type="button" onClick={clearDeliveryLocation} className="text-[12px] font-semibold text-espresso/50 hover:text-ink">Remove</button>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <p className="mt-3 text-[12px] leading-6 text-espresso/55">No GPS pin selected. The rider will use your written address and instructions.</p>
-                    )}
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[12px] text-espresso/55">No GPS pin added (optional).</p>
+                          <button type="button" onClick={() => { goTo(2); setShowLocationModal(true); }} className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-forest underline underline-offset-2 hover:text-forest-deep">
+                            <MapPin size={13} /> Add delivery location
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 )}
 

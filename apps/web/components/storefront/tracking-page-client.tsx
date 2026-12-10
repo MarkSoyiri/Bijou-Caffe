@@ -1,14 +1,11 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, Bike, CheckCircle2, ChefHat, ChevronDown, Clock3, MapPin, Package, Phone, RefreshCw, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import type { Order, PublicOrderTracking } from "@bijou/shared";
-
-const DeliveryLocationMap = dynamic(() => import("@/components/ui/delivery-location-map").then((m) => m.DeliveryLocationMap), { ssr: false });
 
 const STATUS_LABELS: Record<string, string> = {
   PENDING_PAYMENT: "Pending payment",
@@ -430,10 +427,17 @@ export function TrackingPageClient({ reference }: { reference: string }) {
                 : [tracking.delivery?.address, tracking.delivery?.area, tracking.delivery?.city, tracking.delivery?.region].filter(Boolean).join(", ") || "—"}
             </p>
             {!isPickup && (tracking as any).deliveryLocation?.lat && (tracking as any).deliveryLocation?.lng && (
-              <div className="mt-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-espresso/45">Your delivery pin</p>
-                <DeliveryLocationMap value={{ lat: (tracking as any).deliveryLocation.lat, lng: (tracking as any).deliveryLocation.lng }} interactive={false} heightClassName="h-40" />
-                <p className="mt-2 text-[11px] text-espresso/50">This is the location you shared for this order.</p>
+              <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-[#dce8d6] bg-[#f8fbf6] px-3.5 py-3">
+                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#edf7e8] text-[#4f7a3a] ring-1 ring-[#7ACD5D]/20">
+                  <MapPin size={14} />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[13px] font-semibold text-ink">GPS location added</p>
+                    <span className="inline-flex h-1.5 w-1.5 rounded-full bg-[#7ACD5D]" aria-hidden="true" />
+                  </div>
+                  <p className="mt-0.5 text-[12px] text-espresso/55">Exact delivery location shared for this order.</p>
+                </div>
               </div>
             )}
             <div className="mt-4 space-y-2 border-t border-line pt-4 text-[12px]">
