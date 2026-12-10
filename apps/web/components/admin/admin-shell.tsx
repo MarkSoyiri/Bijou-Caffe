@@ -47,6 +47,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       .catch(() => router.replace("/admin/login"));
   }, [router]);
 
+  useEffect(() => { setOpen(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [open]);
+
   async function logout() {
     try { await apiFetch("/auth/logout", { method: "POST" }); } catch {}
     router.push("/admin/login");
@@ -58,16 +67,36 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     <div className="admin-theme min-h-screen bg-[#F4F5F2] text-brand-black">
       <div className="md:hidden sticky top-0 z-40 flex items-center justify-between border-b border-black/15 bg-white px-4 py-3">
         <div className="font-display text-xl">Bijou <span className="text-accent">Admin</span></div>
-        <button onClick={() => setOpen(v => !v)} className="rounded-md p-2 hover:bg-black/5">{open ? <X size={20}/> : <Menu size={20}/>}</button>
+        <button onClick={() => setOpen(v => !v)} className="rounded-md p-2 hover:bg-black/5" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="admin-mobile-nav">
+          {open ? <X size={20}/> : <Menu size={20}/>}
+        </button>
       </div>
+
+      {/* Mobile backdrop */}
+      <div
+        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 md:hidden ${open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"}`}
+        onClick={() => setOpen(false)}
+        aria-hidden="true"
+      />
+
       <div className="grid md:grid-cols-[260px_1fr]">
-        <aside className={`${open ? "block" : "hidden"} md:block border-b md:border-b-0 md:border-r border-black/10 bg-[#111111] text-white md:sticky md:top-0 md:h-screen`}>
-          <div className="px-6 py-6 border-b border-white/10">
-            <div className="font-display text-2xl tracking-wide">Bijou <span className="text-accent">Admin</span></div>
-            <p className="mt-1 text-xs text-white/65">Operations Portal</p>
-            {user && <p className="mt-3 text-xs text-white/80">{user.fullName} · {user.role.replace("_", " ")}</p>}
+        <aside
+          id="admin-mobile-nav"
+          className={`fixed inset-y-0 left-0 z-50 flex w-[280px] max-w-[85vw] flex-col border-r border-white/10 bg-[#111111] text-white transition-transform duration-300 ease-out md:static md:z-auto md:w-auto md:max-w-none md:translate-x-0 md:border-b-0 md:border-r md:border-black/10 md:sticky md:top-0 md:h-screen ${
+            open ? "translate-x-0" : "-translate-x-full md:translate-x-0"
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-white/10 px-6 py-6">
+            <div>
+              <div className="font-display text-2xl tracking-wide">Bijou <span className="text-accent">Admin</span></div>
+              <p className="mt-1 text-xs text-white/65">Operations Portal</p>
+              {user && <p className="mt-3 text-xs text-white/80">{user.fullName} · {user.role.replace("_", " ")}</p>}
+            </div>
+            <button onClick={() => setOpen(false)} className="rounded-md p-2 text-white/70 hover:bg-white/10 hover:text-white md:hidden" aria-label="Close menu">
+              <X size={18} />
+            </button>
           </div>
-          <nav className="px-3 py-4 space-y-1 overflow-y-auto md:max-h-[calc(100vh-180px)]">
+          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4 md:max-h-[calc(100vh-180px)]">
             {items.map((item) => {
               const Icon = item.icon;
               const active = pathname === item.href || pathname.startsWith(item.href + "/");
