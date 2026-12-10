@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { BadgeCheck, Bike, LogOut, Mail, Phone, Shield, UserCircle2 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { ListSkeleton } from "@/components/rider/rider-ui";
+import { PushSettingsCard } from "@/components/notifications/push-settings-card";
 
 type RiderProfile = {
   availability: string;
@@ -171,6 +172,8 @@ export default function RiderProfilePage() {
           </div>
         </div>
       </section>
+
+      <PushSettingsCard compact />
 
       <section className="rounded-2xl border border-black/[0.07] bg-white p-4 sm:p-5">
         <div className="flex items-start gap-3">

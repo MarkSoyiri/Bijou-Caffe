@@ -22,6 +22,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
+import { disablePushNotifications, enablePushNotifications, getPushStatus, isPushSupported } from "@/lib/push";
 import type { Order } from "@bijou/shared";
 
 type Prefs = { promotionalEmail: boolean; promotionalSms: boolean; transactionalEmail: boolean; transactionalInApp: boolean };
@@ -110,7 +111,8 @@ export default function AccountPageClient() {
   const [authChecked, setAuthChecked] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [pushStatus, setPushStatus] = useState<"idle" | "enabling" | "enabled" | "unsupported" | "denied" | "error">("idle");
+  const [pushStatus, setPushStatus] = useState<"idle" | "enabling" | "disabling" | "enabled" | "unsupported" | "denied" | "error">("idle");
+  const [pushConfigured, setPushConfigured] = useState<boolean | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -166,29 +168,43 @@ export default function AccountPageClient() {
     }
   }
 
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    (async () => {
+      if (!isPushSupported()) { if (!cancelled) setPushStatus("unsupported"); return; }
+      if (Notification.permission === "denied") { if (!cancelled) setPushStatus("denied"); return; }
+      try {
+        const status = await getPushStatus();
+        if (cancelled) return;
+        setPushConfigured(status.configured);
+        setPushStatus(status.subscribed && Notification.permission === "granted" ? "enabled" : "idle");
+      } catch {
+        if (!cancelled) setPushStatus(Notification.permission === "granted" ? "idle" : "idle");
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
   async function enableClosedAppNotifications() {
     if (typeof window === "undefined") return;
-    if (!("Notification" in window)) {
-      setPushStatus("unsupported");
-      return;
-    }
+    if (!isPushSupported()) { setPushStatus("unsupported"); return; }
     setPushStatus("enabling");
     try {
-      const perm = await Notification.requestPermission();
-      if (perm === "granted") {
-        setPushStatus("enabled");
-        try {
-          if ("serviceWorker" in navigator) {
-            await navigator.serviceWorker.ready;
-          }
-        } catch {
-          /* ignore */
-        }
-      } else if (perm === "denied") {
-        setPushStatus("denied");
-      } else {
-        setPushStatus("idle");
-      }
+      await enablePushNotifications();
+      setPushStatus("enabled");
+    } catch (e: any) {
+      if (typeof Notification !== "undefined" && Notification.permission === "denied") setPushStatus("denied");
+      else setPushStatus("error");
+      console.error(e);
+    }
+  }
+
+  async function disableClosedAppNotifications() {
+    setPushStatus("disabling");
+    try {
+      await disablePushNotifications();
+      setPushStatus("idle");
     } catch {
       setPushStatus("error");
     }
@@ -334,26 +350,33 @@ export default function AccountPageClient() {
                 <div className="mt-5 rounded-xl border border-[#dbe7d3] bg-[#f7faf4] px-4 py-4">
                   <p className="text-[13px] font-semibold text-ink">Order updates when app is closed</p>
                   <p className="mt-1 text-[12px] leading-6 text-espresso/60">
-                    Allow browser notifications so you can receive order updates even when this app is closed.
+                    Enable browser notifications so you can receive order updates even when this app is closed.
                   </p>
-                  {pushStatus === "enabled" || (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") ? (
-                    <p className="mt-3 text-[12px] font-medium text-forest">Browser notifications are enabled on this device.</p>
+                  {pushStatus === "enabled" ? (
+                    <div className="mt-3 flex flex-wrap items-center gap-3">
+                      <p className="text-[12px] font-medium text-forest">Push notifications are enabled on this device.</p>
+                      <button type="button" onClick={() => void disableClosedAppNotifications()} className="inline-flex items-center justify-center rounded-full border border-line bg-white px-4 py-2 text-[12px] font-semibold text-ink hover:bg-cream disabled:opacity-60">
+                        Disable
+                      </button>
+                    </div>
                   ) : pushStatus === "denied" || (typeof window !== "undefined" && "Notification" in window && Notification.permission === "denied") ? (
-                    <p className="mt-3 text-[12px] text-red-700">Notifications are blocked in your browser settings. Please allow notifications for this site to receive updates when the app is closed.</p>
+                    <p className="mt-3 text-[12px] text-red-700">Notifications are blocked in your browser settings. Please allow notifications for this site, then try again.</p>
                   ) : pushStatus === "unsupported" ? (
-                    <p className="mt-3 text-[12px] text-espresso/60">This browser does not support notifications.</p>
+                    <p className="mt-3 text-[12px] text-espresso/60">This browser does not support push notifications.</p>
+                  ) : pushConfigured === false ? (
+                    <p className="mt-3 text-[12px] text-espresso/60">Push notifications are not configured on the server yet.</p>
                   ) : (
                     <button
                       type="button"
                       onClick={() => void enableClosedAppNotifications()}
-                      disabled={pushStatus === "enabling"}
+                      disabled={pushStatus === "enabling" || pushStatus === "disabling"}
                       className="mt-3 inline-flex items-center justify-center rounded-full bg-forest px-4 py-2 text-[12px] font-semibold text-cream-light transition hover:bg-forest-deep disabled:opacity-60"
                     >
                       {pushStatus === "enabling" ? "Enabling..." : "Enable closed-app notifications"}
                     </button>
                   )}
                   {pushStatus === "error" && (
-                    <p className="mt-2 text-[12px] text-red-700">Could not enable notifications. Please try again.</p>
+                    <p className="mt-2 text-[12px] text-red-700">Could not update notification settings. Please try again.</p>
                   )}
                 </div>
                 <Link href="/notifications" className="mt-4 inline-block text-[12px] font-semibold text-accent hover:underline">

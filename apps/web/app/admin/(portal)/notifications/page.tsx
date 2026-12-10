@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellRing, RefreshCw, Volume2, VolumeX } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { getBrowserNotificationPermission, getNotifySoundEnabled, installNotifyAudioUnlock, requestBrowserNotificationPermission, setNotifySoundEnabled } from "@/lib/notify-sound";
+import { PushSettingsCard } from "@/components/notifications/push-settings-card";
 
 type Row = {
   id: string;
@@ -89,6 +90,7 @@ export default function AdminNotificationsPage() {
         </div>
       </div>
       <p className="text-[11px] text-brand-black/45">In-app sound plays after you interact with this page. Desktop alert sound/visibility depends on browser and OS notification settings.</p>
+      <PushSettingsCard compact />
 
       <div className="grid gap-3 rounded-2xl border border-black/10 bg-white p-4 md:grid-cols-4">
         <input value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} placeholder="Search reference, type, title" className="h-10 rounded-xl border border-black/10 px-3 text-sm outline-none focus:border-accent/40" />
