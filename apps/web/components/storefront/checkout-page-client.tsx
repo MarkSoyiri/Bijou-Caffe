@@ -47,6 +47,15 @@ export function CheckoutPageClient() {
   const discountTotal = quote?.discountTotalPesewas ?? 0;
   const total = quote?.totalPesewas ?? localSubtotal;
 
+  useEffect(() => {
+    apiFetch<any>("/settings/public")
+      .then((d) => {
+        const fee = d?.settings?.delivery?.baseFeePesewas ?? d?.delivery?.baseFeePesewas ?? d?.data?.settings?.delivery?.baseFeePesewas;
+        if (typeof fee === "number" && Number.isFinite(fee)) setDeliveryFeePesewas(Math.max(0, fee));
+      })
+      .catch(() => {});
+  }, []);
+
   const [step, setStep] = useState<Step>(1);
   const [completed, setCompleted] = useState<Record<Step, boolean>>({ 1: false, 2: false, 3: false, 4: false });
   const [fulfilment, setFulfilment] = useState<Fulfilment>("DELIVERY");
@@ -79,6 +88,7 @@ export function CheckoutPageClient() {
   const [locStatus, setLocStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [locError, setLocError] = useState<string | null>(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
+  const [deliveryFeePesewas, setDeliveryFeePesewas] = useState<number | null>(null);
 
   const deliveryFee = fulfilment === "DELIVERY" ? 0 : 0; // display only; server is authoritative
   const promoDiscount = appliedPromo?.discountPesewas ?? 0;
@@ -628,15 +638,19 @@ export function CheckoutPageClient() {
                       <div className="flex items-center justify-between gap-4">
                         <span className="inline-flex items-center gap-1.5 text-espresso/60">
                           {fulfilment === "DELIVERY" ? <Truck size={13} /> : <Store size={13} />}
-                          {fulfilment === "DELIVERY" ? "Delivery" : "Pickup"}
+                          {fulfilment === "DELIVERY" ? "Delivery fee" : "Pickup"}
                         </span>
-                        <span className={`text-right ${fulfilment === "DELIVERY" ? "text-[12px] text-espresso/45" : "font-medium text-ink"}`}>
-                          {fulfilment === "DELIVERY" ? (promoDeliveryDiscount > 0 ? "Free with promotion" : "Calculated at checkout") : "Free"}
+                        <span className={`text-right ${fulfilment === "DELIVERY" ? "font-medium text-ink" : "font-medium text-ink"}`}>
+                          {fulfilment === "DELIVERY"
+                            ? (promoDeliveryDiscount > 0
+                                ? (Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount) === 0 ? "Free with promotion" : formatGhs(Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount)))
+                                : (typeof deliveryFeePesewas === "number" ? formatGhs(deliveryFeePesewas) : "Calculated at checkout"))
+                            : "Free"}
                         </span>
                       </div>
                       <div className="mt-3 flex items-center justify-between gap-4 border-t border-line/80 pt-3">
                         <span className="font-display text-lg text-ink sm:text-xl">Total</span>
-                        <span className="font-display text-2xl font-semibold text-forest sm:text-[1.75rem]">{formatGhs(displayTotal)}</span>
+                        <span className="font-display text-2xl font-semibold text-forest sm:text-[1.75rem]">{formatGhs(displayTotal + (fulfilment === "DELIVERY" ? Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount) : 0))}</span>
                       </div>
                     </div>
                   </div>
@@ -766,10 +780,10 @@ export function CheckoutPageClient() {
                 {discountTotal > 0 && <div className="flex items-center justify-between text-accent"><span>Event discount</span><span>-{formatGhs(discountTotal)}</span></div>}
                 {promoDiscount > 0 && <div className="flex items-center justify-between text-accent"><span>Promotion</span><span>-{formatGhs(promoDiscount)}</span></div>}
                 <div className="flex items-center justify-between">
-                  <span className="text-espresso/65">Delivery</span>
-                  <span className="text-[12px] text-espresso/45">{fulfilment === "DELIVERY" ? (promoDeliveryDiscount > 0 ? "Free with promotion" : "Calculated at checkout") : "Pickup - free"}</span>
+                  <span className="text-espresso/65">{fulfilment === "DELIVERY" ? "Delivery fee" : "Pickup"}</span>
+                  <span className={fulfilment === "DELIVERY" ? "font-medium text-ink" : "text-[12px] text-espresso/45"}>{fulfilment === "DELIVERY" ? (promoDeliveryDiscount > 0 ? (Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount) === 0 ? "Free with promotion" : formatGhs(Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount))) : (typeof deliveryFeePesewas === "number" ? formatGhs(deliveryFeePesewas) : "Calculated at checkout")) : "Pickup - free"}</span>
                 </div>
-                <div className="flex items-center justify-between border-t border-line/70 pt-2 font-semibold text-ink"><span>Total</span><span>{formatGhs(displayTotal)}</span></div>
+                <div className="flex items-center justify-between border-t border-line/70 pt-2 font-semibold text-ink"><span>Total</span><span>{formatGhs(displayTotal + (fulfilment === "DELIVERY" ? Math.max(0, (deliveryFeePesewas ?? 0) - promoDeliveryDiscount) : 0))}</span></div>
               </div>
             </div>
 
