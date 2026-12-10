@@ -78,6 +78,7 @@ export function CheckoutPageClient() {
   const [mapLocation, setMapLocation] = useState<DeliveryMapLocation | null>(null);
   const [locStatus, setLocStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [locError, setLocError] = useState<string | null>(null);
+  const [showLocationModal, setShowLocationModal] = useState(false);
 
   const deliveryFee = fulfilment === "DELIVERY" ? 0 : 0; // display only; server is authoritative
   const promoDiscount = appliedPromo?.discountPesewas ?? 0;
@@ -459,79 +460,38 @@ export function CheckoutPageClient() {
 
                     <div className="rounded-[1.25rem] border border-line/80 bg-cream/20 p-4 sm:p-5">
                       <div className="flex items-start justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/50">Delivery location</p>
-                          <h3 className="mt-2 font-display text-2xl text-ink">Help your rider find you faster</h3>
-                          <p className="mt-1 text-[13px] leading-6 text-espresso/60">Optional. Share your GPS location or pin it on the map. You can still place your order with a written address only.</p>
+                          <p className="mt-2 text-[13px] leading-6 text-espresso/65">Share your exact location to help our rider find you easily.</p>
                         </div>
-                        {mapLocation && (
-                          <button type="button" onClick={clearDeliveryLocation} className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-espresso/65 hover:bg-cream">
-                            <X size={13} /> Remove
-                          </button>
-                        )}
+                        {mapLocation ? (
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#eef7e8] px-3 py-1.5 text-[11px] font-semibold text-[#3f6a33] ring-1 ring-[#7ACD5D]/20">
+                            <Check size={12} strokeWidth={2.5} /> Added
+                          </span>
+                        ) : null}
                       </div>
 
-                      <div className="mt-4 grid gap-2 sm:grid-cols-3">
-                        <button type="button" onClick={useCurrentLocation} className={`flex items-center gap-2 rounded-2xl border px-3 py-3 text-left transition ${locationMode === "GPS" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/20"}`}>
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${locationMode === "GPS" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><Crosshair size={16} /></span>
-                          <span><span className="block text-[13px] font-semibold text-ink">Use current location</span><span className="block text-[11px] text-espresso/50">Use device GPS</span></span>
-                        </button>
-                        <button type="button" onClick={() => { setLocationMode("MAP"); setLocError(null); if (!mapLocation) setLocStatus("idle"); }} className={`flex items-center gap-2 rounded-2xl border px-3 py-3 text-left transition ${locationMode === "MAP" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/20"}`}>
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${locationMode === "MAP" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><MapPinned size={16} /></span>
-                          <span><span className="block text-[13px] font-semibold text-ink">Choose on map</span><span className="block text-[11px] text-espresso/50">Drop a pin</span></span>
-                        </button>
-                        <button type="button" onClick={() => { setLocationMode("MANUAL"); setLocError(null); }} className={`flex items-center gap-2 rounded-2xl border px-3 py-3 text-left transition ${locationMode === "MANUAL" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/20"}`}>
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${locationMode === "MANUAL" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><MapPin size={16} /></span>
-                          <span><span className="block text-[13px] font-semibold text-ink">Enter manually</span><span className="block text-[11px] text-espresso/50">Address only</span></span>
-                        </button>
-                      </div>
-
-                      {locStatus === "loading" && (
-                        <div className="mt-4 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm text-espresso/70">
-                          <Loader2 size={15} className="animate-spin text-forest" /> Getting your current location...
-                        </div>
-                      )}
-                      {locError && (
-                        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[13px] leading-6 text-amber-900">
-                          {locError}
-                        </div>
-                      )}
-
-                      {mapLocation && (
-                        <div className="mt-4 rounded-2xl border border-[#dce8d6] bg-[#f6faf4] px-4 py-3">
-                          <div className="flex items-start gap-2">
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7ACD5D]/20 text-[#4f7a3a]"><Check size={12} strokeWidth={2.5} /></span>
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-[#3f6a33]">Location selected</p>
-                              <p className="mt-1 text-[12px] text-espresso/60">
-                                {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
-                                {typeof mapLocation.accuracy === "number" ? ` • Accuracy ~${Math.round(mapLocation.accuracy)}m` : ""}
-                                {mapLocation.source === "MAP" ? " • Pinned on map" : " • From your device"}
-                              </p>
-                            </div>
+                      {mapLocation ? (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce8d6] bg-white/80 px-4 py-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-ink">Delivery location added</p>
+                            <p className="mt-1 text-[12px] text-espresso/55">
+                              {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
+                              {typeof mapLocation.accuracy === "number" ? ` • ~${Math.round(mapLocation.accuracy)}m` : ""}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button type="button" onClick={() => setShowLocationModal(true)} className="inline-flex min-h-[40px] items-center rounded-full border border-line bg-white px-4 py-2 text-[12px] font-semibold text-ink hover:bg-cream">Change location</button>
+                            <button type="button" onClick={clearDeliveryLocation} className="inline-flex min-h-[40px] items-center rounded-full px-3 py-2 text-[12px] font-semibold text-espresso/60 hover:bg-cream hover:text-ink">Remove</button>
                           </div>
                         </div>
-                      )}
-
-                      {(locationMode === "MAP" || (mapLocation && locationMode !== "MANUAL")) && (
+                      ) : (
                         <div className="mt-4">
-                          <DeliveryLocationMap
-                            value={mapLocation ? { lat: mapLocation.lat, lng: mapLocation.lng } : null}
-                            interactive={locationMode === "MAP"}
-                            onChange={onMapPick}
-                            heightClassName="h-52 sm:h-60"
-                          />
-                          {locationMode === "MAP" && !mapLocation && (
-                            <p className="mt-2 text-[12px] text-espresso/55">Tap the map to place a pin, then confirm by continuing.</p>
-                          )}
-                          {locationMode === "MAP" && mapLocation && (
-                            <p className="mt-2 text-[12px] text-espresso/55">Pin placed. You can drag it or tap another spot to adjust.</p>
-                          )}
+                          <button type="button" onClick={() => { setLocError(null); setShowLocationModal(true); }} className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep">
+                            <MapPin size={16} /> Choose Delivery Location
+                          </button>
+                          <p className="mt-3 text-[12px] leading-5 text-espresso/50">Optional. Your written address will still be used.</p>
                         </div>
-                      )}
-
-                      {locationMode === "MANUAL" && !mapLocation && (
-                        <p className="mt-4 text-[12px] leading-6 text-espresso/55">No GPS pin selected. Your written address and instructions will be used for delivery.</p>
                       )}
                     </div>
                   </div>
@@ -798,6 +758,106 @@ export function CheckoutPageClient() {
           </div>
         </aside>
       </div>
+
+      {showLocationModal && (
+        <div className="fixed inset-0 z-[12000] flex items-end justify-center bg-black/45 px-0 py-0 sm:items-center sm:px-4 sm:py-6" role="dialog" aria-modal="true" aria-label="Choose delivery location" onClick={() => setShowLocationModal(false)}>
+          <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-[1.75rem] border border-line bg-paper shadow-[0_30px_90px_-30px_rgba(0,0,0,0.5)] sm:max-w-2xl sm:rounded-[2rem]" onClick={(e) => e.stopPropagation()}>
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-line/70 bg-paper/95 px-5 py-4 backdrop-blur sm:px-6">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/45">Delivery location</p>
+                <h2 className="mt-2 font-display text-3xl text-ink">Choose delivery location</h2>
+                <p className="mt-1 text-[13px] leading-6 text-espresso/60">How would you like to share your location?</p>
+              </div>
+              <button type="button" onClick={() => setShowLocationModal(false)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-white text-espresso/70 hover:bg-cream" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-4 px-5 py-5 sm:px-6">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button type="button" onClick={useCurrentLocation} className={`rounded-2xl border p-4 text-left transition ${locationMode === "GPS" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/25"}`}>
+                  <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${locationMode === "GPS" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><Crosshair size={18} /></span>
+                  <p className="mt-3 text-sm font-semibold text-ink">Use My Current Location</p>
+                  <p className="mt-1 text-[12px] leading-5 text-espresso/55">Use your device GPS to detect where you are now.</p>
+                </button>
+                <button type="button" onClick={() => { setLocationMode("MAP"); setLocError(null); if (!mapLocation) setLocStatus("idle"); }} className={`rounded-2xl border p-4 text-left transition ${locationMode === "MAP" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/25"}`}>
+                  <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${locationMode === "MAP" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><MapPinned size={18} /></span>
+                  <p className="mt-3 text-sm font-semibold text-ink">Choose on Map</p>
+                  <p className="mt-1 text-[12px] leading-5 text-espresso/55">Drop or drag a pin to your exact delivery spot.</p>
+                </button>
+              </div>
+
+              {locStatus === "loading" && (
+                <div className="flex items-center gap-2 rounded-2xl bg-cream/50 px-4 py-3 text-sm text-espresso/70">
+                  <Loader2 size={15} className="animate-spin text-forest" /> Getting your current location...
+                </div>
+              )}
+
+              {locError && (
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-[13px] leading-6 text-amber-900">
+                  <p>{locError}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button type="button" onClick={useCurrentLocation} className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-50">Try GPS again</button>
+                    <button type="button" onClick={() => { setLocationMode("MAP"); setLocError(null); }} className="rounded-full border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-50">Choose on map</button>
+                  </div>
+                </div>
+              )}
+
+              {mapLocation && (
+                <div className="rounded-2xl border border-[#dce8d6] bg-[#f6faf4] px-4 py-3">
+                  <div className="flex items-start gap-2">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7ACD5D]/20 text-[#4f7a3a]"><Check size={12} strokeWidth={2.5} /></span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#3f6a33]">Location selected</p>
+                      <p className="mt-1 text-[12px] text-espresso/60">
+                        {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
+                        {typeof mapLocation.accuracy === "number" ? ` • Accuracy ~${Math.round(mapLocation.accuracy)}m` : ""}
+                        {mapLocation.source === "MAP" ? " • Pinned on map" : " • From your device"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {(locationMode === "MAP" || (mapLocation && locationMode !== "MANUAL")) && (
+                <div>
+                  <DeliveryLocationMap
+                    value={mapLocation ? { lat: mapLocation.lat, lng: mapLocation.lng } : null}
+                    interactive={locationMode === "MAP"}
+                    onChange={onMapPick}
+                    heightClassName="h-56 sm:h-72"
+                  />
+                  {locationMode === "MAP" && !mapLocation && (
+                    <p className="mt-2 text-[12px] text-espresso/55">Tap the map to place a pin, then confirm your location.</p>
+                  )}
+                  {locationMode === "MAP" && mapLocation && (
+                    <p className="mt-2 text-[12px] text-espresso/55">Pin placed. Drag it or tap another spot to adjust.</p>
+                  )}
+                  {locationMode === "GPS" && mapLocation && (
+                    <p className="mt-2 text-[12px] text-espresso/55">Detected location shown on the map. You can switch to “Choose on Map” to adjust it.</p>
+                  )}
+                </div>
+              )}
+
+              {locationMode === "MANUAL" && !mapLocation && (
+                <p className="text-[12px] leading-6 text-espresso/55">No GPS pin selected yet. Choose an option above, or close this and continue with your written address.</p>
+              )}
+            </div>
+
+            <div className="border-t border-line/70 bg-paper px-5 py-4 sm:px-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <button type="button" onClick={() => { clearDeliveryLocation(); setLocationMode("MANUAL"); }} className="text-left text-[12px] font-semibold text-espresso/55 underline underline-offset-2 hover:text-ink">
+                  Remove selected location
+                </button>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setShowLocationModal(false)} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-cream">Cancel</button>
+                  <button type="button" onClick={() => setShowLocationModal(false)} disabled={!mapLocation} className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light hover:bg-forest-deep disabled:cursor-not-allowed disabled:opacity-45">Confirm location</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showAuthPrompt && (
         <div className="fixed inset-0 z-[12000] flex items-center justify-center bg-black/45 px-4 py-6" role="dialog" aria-modal="true" aria-label="Login to continue">
