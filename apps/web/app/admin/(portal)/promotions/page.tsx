@@ -63,12 +63,74 @@ function toPayload(f: typeof empty) {
   };
 }
 
+function discountLabel(p: Pick<Promotion, "discountType" | "discountValue">) {
+  if (p.discountType === "PERCENTAGE") return `${p.discountValue}% off`;
+  if (p.discountType === "FIXED_AMOUNT") return `${formatGhs(p.discountValue)} off`;
+  return "Free delivery";
+}
+function fmtDate(iso: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+function fmtDateTime(iso: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
+}
+
 function StatusPill({ status }: { status: PromotionStatus }) {
   const cls: Record<PromotionStatus, string> = {
-    DRAFT: "bg-bijou-black/10 text-bijou-black/60", SCHEDULED: "bg-amber-100 text-amber-800", ACTIVE: "bg-accent/15 text-accent",
-    EXPIRED: "bg-red-100 text-red-700", DISABLED: "bg-bijou-black/10 text-bijou-black/60", ARCHIVED: "bg-bijou-black/10 text-bijou-black/50",
+    DRAFT: "bg-black/[0.06] text-black/60", SCHEDULED: "bg-amber-100 text-amber-800", ACTIVE: "bg-emerald-100 text-emerald-800",
+    EXPIRED: "bg-red-100 text-red-700", DISABLED: "bg-black/[0.06] text-black/55", ARCHIVED: "bg-black/[0.06] text-black/45",
   };
-  return <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] ${cls[status]}`}>{status}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] ${cls[status]}`}>{status}</span>;
+}
+
+function StatCard({ label, value, hint, tone = "default" }: { label: string; value: string; hint?: string; tone?: "default" | "accent" | "warn" }) {
+  const toneCls = tone === "accent" ? "border-emerald-200 bg-emerald-50/60" : tone === "warn" ? "border-amber-200 bg-amber-50/60" : "border-black/8 bg-white";
+  return (
+    <div className={`rounded-2xl border p-4 ${toneCls}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-black/45">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-brand-black">{value}</p>
+      {hint ? <p className="mt-1 text-xs text-black/50">{hint}</p> : null}
+    </div>
+  );
+}
+
+function ProgressBar({ value, max }: { value: number; max: number | null }) {
+  const pct = max && max > 0 ? Math.min(100, (value / max) * 100) : null;
+  return (
+    <div>
+      <div className="flex items-center justify-between text-xs text-black/55">
+        <span>{value} used{max ? ` of ${max}` : ""}</span>
+        <span>{pct === null ? "Unlimited" : `${Math.round(pct)}%`}</span>
+      </div>
+      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-black/[0.06]">
+        <div className={`h-full rounded-full ${pct !== null && pct >= 90 ? "bg-amber-500" : "bg-accent"}`} style={{ width: `${pct === null ? (value > 0 ? 18 : 0) : Math.max(pct > 0 ? 4 : 0, pct)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function MiniBars({ data }: { data: Array<{ date: string; count: number; discountPesewas: number }> }) {
+  const max = Math.max(1, ...data.map((d) => d.count));
+  const last = data.slice(-14);
+  return (
+    <div>
+      <div className="flex h-36 items-end gap-2">
+        {last.length === 0 ? <div className="flex h-full w-full items-center justify-center rounded-xl bg-black/[0.02] text-sm text-black/40">No redemptions yet</div> : last.map((d) => (
+          <div key={d.date} className="group flex min-w-0 flex-1 flex-col items-center gap-2">
+            <div className="relative flex h-28 w-full items-end justify-center">
+              <div className="w-full max-w-[28px] rounded-t-md bg-accent/80 transition group-hover:bg-accent" style={{ height: `${Math.max(6, (d.count / max) * 100)}%` }} title={`${d.date}: ${d.count} redemption(s), ${formatGhs(d.discountPesewas)}`} />
+            </div>
+            <span className="text-[9px] text-black/35">{d.date.slice(5)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-2 text-[11px] text-black/40">Last {Math.min(14, last.length || 14)} active day(s) by successful redemptions.</p>
+    </div>
+  );
 }
 
 export default function AdminPromotionsPage() {
@@ -82,6 +144,7 @@ export default function AdminPromotionsPage() {
   const [form, setForm] = useState(empty);
   const [detail, setDetail] = useState<Promotion | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [redemptions, setRedemptions] = useState<Redemption[]>([]);
 
   async function load() {
@@ -97,6 +160,7 @@ export default function AdminPromotionsPage() {
   }
 
   async function loadDetail(id: string) {
+    setAnalyticsLoading(true);
     try {
       const [d, a, r] = await Promise.all([
         apiFetch<{ promotion: Promotion }>(`/admin/promotions/${id}`),
@@ -105,6 +169,7 @@ export default function AdminPromotionsPage() {
       ]);
       setDetail(d.promotion); setAnalytics(a.analytics); setRedemptions(r.redemptions);
     } catch (e: any) { push(e?.message || "Failed to load promotion details", "error"); }
+    finally { setAnalyticsLoading(false); }
   }
 
   useEffect(() => { void load(); }, [statusFilter]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,7 +187,7 @@ export default function AdminPromotionsPage() {
         push("Promotion updated", "success"); setDetail(data.promotion); await loadDetail(editingId);
       } else {
         const data = await apiFetch<{ promotion: Promotion }>("/admin/promotions", { method: "POST", body: JSON.stringify(payload) });
-        push("Promotion created", "success"); setEditingId(data.promotion.id); setDetail(data.promotion);
+        push("Promotion created", "success"); setEditingId(data.promotion.id); setDetail(data.promotion); await loadDetail(data.promotion.id);
       }
       await load();
     } catch (e: any) { push(e?.message || "Failed to save promotion", "error"); }
@@ -139,135 +204,288 @@ export default function AdminPromotionsPage() {
     } catch (e: any) { push(e?.message || `Failed to ${act} promotion`, "error"); }
   }
 
-  const filtered = useMemo(() => promotions, [promotions]);
+  const summary = useMemo(() => {
+    const active = promotions.filter((p) => p.status === "ACTIVE").length;
+    const scheduled = promotions.filter((p) => p.status === "SCHEDULED").length;
+    const totalUsage = promotions.reduce((s, p) => s + (p.usageCount || 0), 0);
+    return { active, scheduled, totalUsage, total: promotions.length };
+  }, [promotions]);
+
+  const usageRate = useMemo(() => {
+    if (!analytics || !detail) return null;
+    const max = detail.maxRedemptions;
+    if (!max || max <= 0) return null;
+    return Math.round((analytics.totalSuccessfulRedemptions / max) * 100);
+  }, [analytics, detail]);
 
   return (
     <div className="p-6 sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-bijou-black/50">Admin</p>
-          <h1 className="mt-2 font-display text-4xl text-bijou-black">Promotions</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-bijou-black/65">Create, schedule, and track discount campaigns. Discounts are validated server-side at checkout.</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-brand-black/45">Growth</p>
+          <h1 className="mt-2 font-display text-4xl tracking-tight text-brand-black">Promotions</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-brand-black/60">Create campaigns, control eligibility, and track real redemption performance. Discounts are validated server-side at checkout.</p>
         </div>
-        <Button onClick={startCreate}>New promotion</Button>
+        <Button onClick={startCreate} className="rounded-full px-5">New promotion</Button>
       </div>
 
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Input placeholder="Search name or code" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select className="rounded-xl border border-bijou-cream/80 bg-white px-3 py-2 text-sm" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Active campaigns" value={String(summary.active)} hint={`${summary.scheduled} scheduled`} tone="accent" />
+        <StatCard label="Total promotions" value={String(summary.total)} hint="Across all statuses" />
+        <StatCard label="Total redemptions" value={String(summary.totalUsage)} hint="Successful uses recorded" />
+        <StatCard label="Selected campaign" value={detail ? discountLabel(detail) : "None"} hint={detail ? detail.name : "Pick a promotion to inspect performance"} tone={detail?.status === "ACTIVE" ? "accent" : "default"} />
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-black/8 bg-white p-3 shadow-sm">
+        <div className="min-w-[220px] flex-1"><Input placeholder="Search name or code" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
+        <select className="rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-accent/40" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
           <option value="">All statuses</option>
           {["DRAFT","SCHEDULED","ACTIVE","EXPIRED","DISABLED","ARCHIVED"].map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <Button variant="outline" onClick={() => void load()}>Search</Button>
+        <Button variant="outline" onClick={() => void load()} className="rounded-full">Search</Button>
       </div>
 
-      <div className="mt-8 grid gap-6 xl:grid-cols-[1fr_460px]">
-        <section className="rounded-2xl border border-bijou-cream/70 bg-white p-5 shadow-sm">
-          <h2 className="font-display text-2xl text-bijou-black">All promotions</h2>
-          {loading ? <p className="mt-4 text-sm text-bijou-black/60">Loading...</p> : filtered.length === 0 ? <p className="mt-4 text-sm text-bijou-black/60">No promotions found.</p> : (
-            <div className="mt-4 space-y-3">
-              {filtered.map((p) => (
-                <button key={p.id} onClick={() => startEdit(p)} className={`w-full rounded-xl border p-4 text-left transition ${editingId === p.id ? "border-accent bg-accent/5" : "border-bijou-cream/70 hover:border-bijou-cream"}`}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-semibold text-bijou-black">{p.name}</p>
-                        <StatusPill status={p.status} />
-                        {p.isAutomatic && <span className="rounded-full bg-bijou-cream/70 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-bijou-black/60">Automatic</span>}
-                      </div>
-                      <p className="mt-1 text-xs text-bijou-black/55">
-                        {p.code ? `Code: ${p.code} • ` : ""}{p.discountType === "PERCENTAGE" ? `${p.discountValue}% off` : p.discountType === "FIXED_AMOUNT" ? `${formatGhs(p.discountValue)} off` : "Free delivery"}
-                        {" • "}Used {p.usageCount}{p.maxRedemptions ? ` / ${p.maxRedemptions}` : ""}
-                      </p>
-                    </div>
-                    <div className="text-right text-xs text-bijou-black/50">
-                      <div>{p.startsAt ? new Date(p.startsAt).toLocaleDateString() : "No start"}</div>
-                      <div>{p.endsAt ? new Date(p.endsAt).toLocaleDateString() : "No expiry"}</div>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-2xl border border-bijou-cream/70 bg-white p-5 shadow-sm">
+      <div className="mt-8 grid gap-6 2xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+        <section className="rounded-3xl border border-black/8 bg-white p-5 shadow-sm sm:p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl text-bijou-black">{editingId ? "Edit promotion" : "New promotion"}</h2>
-            {editingId && <div className="flex gap-2">
-              <Button size="sm" variant="outline" onClick={() => void action(editingId, "activate")}>Activate</Button>
-              <Button size="sm" variant="outline" onClick={() => void action(editingId, "deactivate")}>Deactivate</Button>
-              <Button size="sm" variant="outline" onClick={() => void action(editingId, "archive")}>Archive</Button>
-            </div>}
+            <div>
+              <h2 className="font-display text-2xl text-brand-black">Campaigns</h2>
+              <p className="mt-1 text-sm text-brand-black/50">Select a campaign to edit it and view performance.</p>
+            </div>
+            <span className="rounded-full bg-black/[0.04] px-3 py-1 text-xs font-medium text-black/55">{filteredCountLabel(loading, promotions.length)}</span>
           </div>
 
-          <div className="mt-4 space-y-3">
-            <Input label="Name" value={form.name} onChange={(e) => update("name", e.target.value)} />
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="Promo code" value={form.code} onChange={(e) => update("code", e.target.value.toUpperCase())} disabled={form.isAutomatic} />
-              <label className="flex items-end gap-2 pb-2 text-sm text-bijou-black/70"><input type="checkbox" checked={form.isAutomatic} onChange={(e) => update("isAutomatic", e.target.checked)} /> Automatic campaign</label>
+          {loading ? <div className="mt-6 space-y-3">{[1,2,3].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl bg-black/[0.04]" />)}</div> : promotions.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-dashed border-black/10 bg-black/[0.015] p-8 text-center">
+              <p className="font-medium text-brand-black">No promotions found</p>
+              <p className="mt-1 text-sm text-black/50">Create a promotion or adjust your filters.</p>
             </div>
-            <label className="block text-sm text-bijou-black/70">Description<textarea className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.description} onChange={(e) => update("description", e.target.value)} rows={2} /></label>
-            <Input label="Banner image URL" value={form.bannerImage} onChange={(e) => update("bannerImage", e.target.value)} />
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-sm text-bijou-black/70">Discount type<select className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.discountType} onChange={(e) => update("discountType", e.target.value as DiscountType)}><option value="PERCENTAGE">Percentage</option><option value="FIXED_AMOUNT">Fixed amount (pesewas)</option><option value="FREE_DELIVERY">Free delivery</option></select></label>
-              <Input label={form.discountType === "PERCENTAGE" ? "Discount (%)" : form.discountType === "FIXED_AMOUNT" ? "Discount (pesewas)" : "Value (ignored)"} type="number" value={form.discountValue} onChange={(e) => update("discountValue", Number(e.target.value))} disabled={form.discountType === "FREE_DELIVERY"} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="Max discount (pesewas)" type="number" value={form.maxDiscountPesewas} onChange={(e) => update("maxDiscountPesewas", e.target.value)} />
-              <Input label="Min subtotal (pesewas)" type="number" value={form.minSubtotalPesewas} onChange={(e) => update("minSubtotalPesewas", Number(e.target.value))} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-sm text-bijou-black/70">Scope<select className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.scope} onChange={(e) => update("scope", e.target.value as Scope)}><option value="ORDER">Order</option><option value="PRODUCT">Specific products</option><option value="CATEGORY">Specific categories</option></select></label>
-              <label className="block text-sm text-bijou-black/70">Fulfilment<select className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.fulfilmentType} onChange={(e) => update("fulfilmentType", e.target.value as Fulfilment)}><option value="ALL">All</option><option value="DELIVERY">Delivery only</option><option value="PICKUP">Pickup only</option></select></label>
-            </div>
-            <Input label="Eligible product IDs (comma-separated)" value={form.eligibleProductIds} onChange={(e) => update("eligibleProductIds", e.target.value)} />
-            <Input label="Eligible category slugs (comma-separated)" value={form.eligibleCategorySlugs} onChange={(e) => update("eligibleCategorySlugs", e.target.value)} />
-            <Input label="Excluded product IDs (comma-separated)" value={form.excludedProductIds} onChange={(e) => update("excludedProductIds", e.target.value)} />
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-sm text-bijou-black/70">Start<input type="datetime-local" className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.startsAt} onChange={(e) => update("startsAt", e.target.value)} /></label>
-              <label className="block text-sm text-bijou-black/70">End<input type="datetime-local" className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.endsAt} onChange={(e) => update("endsAt", e.target.value)} /></label>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="Max total redemptions" type="number" value={form.maxRedemptions} onChange={(e) => update("maxRedemptions", e.target.value)} />
-              <Input label="Max per customer" type="number" value={form.maxRedemptionsPerCustomer} onChange={(e) => update("maxRedemptionsPerCustomer", e.target.value)} />
-            </div>
-            <div className="grid grid-cols-2 gap-2 text-sm text-bijou-black/70">
-              <label className="flex gap-2"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => update("newCustomersOnly", e.target.checked)} /> New customers only</label>
-              <label className="flex gap-2"><input type="checkbox" checked={form.firstOrderOnly} onChange={(e) => update("firstOrderOnly", e.target.checked)} /> First order only</label>
-              <label className="flex gap-2"><input type="checkbox" checked={form.canCombineWithOtherPromotions} onChange={(e) => update("canCombineWithOtherPromotions", e.target.checked)} /> Combine with promos</label>
-              <label className="flex gap-2"><input type="checkbox" checked={form.canCombineWithEventDiscounts} onChange={(e) => update("canCombineWithEventDiscounts", e.target.checked)} /> Combine with events</label>
-            </div>
-            <label className="block text-sm text-bijou-black/70">Status<select className="mt-1 w-full rounded-xl border border-bijou-cream/80 px-3 py-2 text-sm" value={form.status} onChange={(e) => update("status", e.target.value as PromotionStatus)}>{["DRAFT","SCHEDULED","ACTIVE","EXPIRED","DISABLED","ARCHIVED"].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
-            <div className="flex gap-2 pt-2">
-              <Button onClick={() => void save()} disabled={saving}>{saving ? "Saving..." : editingId ? "Update promotion" : "Create promotion"}</Button>
-              <Button variant="outline" onClick={startCreate}>Clear</Button>
-            </div>
-          </div>
-
-          {detail && analytics && (
-            <div className="mt-8 border-t border-bijou-cream/70 pt-6">
-              <h3 className="font-display text-xl text-bijou-black">Performance</h3>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-bijou-cream/20 p-3"><div className="text-bijou-black/50">Successful redemptions</div><div className="text-lg font-semibold text-bijou-black">{analytics.totalSuccessfulRedemptions}</div></div>
-                <div className="rounded-xl bg-bijou-cream/20 p-3"><div className="text-bijou-black/50">Pending reservations</div><div className="text-lg font-semibold text-bijou-black">{analytics.pendingReservations}</div></div>
-                <div className="rounded-xl bg-bijou-cream/20 p-3"><div className="text-bijou-black/50">Failed/released</div><div className="text-lg font-semibold text-bijou-black">{analytics.failedOrReleased}</div></div>
-                <div className="rounded-xl bg-bijou-cream/20 p-3"><div className="text-bijou-black/50">Discount granted</div><div className="text-lg font-semibold text-bijou-black">{formatGhs(analytics.totalDiscountGrantedPesewas)}</div></div>
-                <div className="rounded-xl bg-bijou-cream/20 p-3 col-span-2"><div className="text-bijou-black/50">Remaining capacity</div><div className="text-lg font-semibold text-bijou-black">{analytics.remainingCapacity === null ? "Unlimited" : analytics.remainingCapacity}</div></div>
-              </div>
-              <h4 className="mt-5 text-sm font-semibold text-bijou-black">Recent redemptions</h4>
-              <div className="mt-2 space-y-2">
-                {redemptions.length === 0 ? <p className="text-xs text-bijou-black/50">No redemptions yet.</p> : redemptions.map((r) => (
-                  <div key={r.id} className="flex items-center justify-between rounded-lg border border-bijou-cream/60 px-3 py-2 text-xs">
-                    <div><div className="font-medium text-bijou-black">{r.orderReference || "No order"}</div><div className="text-bijou-black/50">{new Date(r.createdAt).toLocaleString()} {r.codeUsed ? `• ${r.codeUsed}` : ""}</div></div>
-                    <div className="text-right"><div className="font-semibold text-bijou-black">{formatGhs(r.discountPesewas)}</div><div className="text-bijou-black/50">{r.status}</div></div>
-                  </div>
-                ))}
-              </div>
+          ) : (
+            <div className="mt-5 space-y-3">
+              {promotions.map((p) => {
+                const pct = p.maxRedemptions ? Math.min(100, (p.usageCount / p.maxRedemptions) * 100) : null;
+                return (
+                  <button key={p.id} onClick={() => startEdit(p)} className={`w-full rounded-2xl border p-4 text-left transition ${editingId === p.id ? "border-accent/40 bg-accent/[0.04] shadow-sm" : "border-black/8 bg-white hover:border-black/15 hover:bg-black/[0.01]"}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-brand-black">{p.name}</p>
+                          <StatusPill status={p.status} />
+                          {p.isAutomatic ? <span className="rounded-full bg-black/[0.05] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-black/50">Automatic</span> : null}
+                        </div>
+                        <p className="mt-1.5 text-sm text-black/60">
+                          <span className="font-medium text-brand-black/80">{discountLabel(p)}</span>
+                          {p.code ? <span className="text-black/40"> · Code: </span> : <span className="text-black/40"> · </span>}
+                          {p.code ? <span className="font-mono text-[12px] text-brand-black/75">{p.code}</span> : <span className="text-black/45">No code</span>}
+                        </p>
+                        <p className="mt-1 text-xs text-black/45">{p.scope === "ORDER" ? "Whole order" : p.scope === "PRODUCT" ? "Selected products" : "Selected categories"} · {p.fulfilmentType === "ALL" ? "Delivery & pickup" : p.fulfilmentType === "DELIVERY" ? "Delivery only" : "Pickup only"}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-lg font-semibold text-brand-black">{p.usageCount}<span className="text-sm font-normal text-black/35">{p.maxRedemptions ? ` / ${p.maxRedemptions}` : ""}</span></p>
+                        <p className="text-[11px] uppercase tracking-[0.12em] text-black/40">Redemptions</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                      <div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
+                          <div className={`h-full rounded-full ${pct !== null && pct >= 90 ? "bg-amber-500" : "bg-accent/80"}`} style={{ width: `${pct === null ? (p.usageCount > 0 ? 14 : 0) : Math.max(pct > 0 ? 3 : 0, pct)}%` }} />
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-black/40">{pct === null ? "No redemption cap" : `${Math.round(pct)}% of cap used`}</p>
+                      </div>
+                      <div className="text-xs text-black/45 sm:text-right">
+                        <div>{fmtDate(p.startsAt)} → {fmtDate(p.endsAt)}</div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
+
+        <section className="space-y-6">
+          <div className="rounded-3xl border border-black/8 bg-white p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/40">{editingId ? "Manage campaign" : "Create campaign"}</p>
+                <h2 className="mt-1 font-display text-2xl text-brand-black">{editingId ? (detail?.name || "Edit promotion") : "New promotion"}</h2>
+              </div>
+              {editingId ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" className="rounded-full" onClick={() => void action(editingId, "activate")}>Activate</Button>
+                  <Button size="sm" variant="outline" className="rounded-full" onClick={() => void action(editingId, "deactivate")}>Deactivate</Button>
+                  <Button size="sm" variant="outline" className="rounded-full text-red-700 hover:text-red-700" onClick={() => void action(editingId, "archive")}>Archive</Button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="mt-5 space-y-5">
+              <Section title="Basics">
+                <Input label="Name" value={form.name} onChange={(e) => update("name", e.target.value)} placeholder="e.g. Weekend Lunch 10%" />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Promo code" value={form.code} onChange={(e) => update("code", e.target.value.toUpperCase())} disabled={form.isAutomatic} placeholder="BIJOU10" />
+                  <label className="flex items-end gap-2 rounded-xl border border-black/8 bg-black/[0.015] px-3 py-3 text-sm text-brand-black/75">
+                    <input type="checkbox" checked={form.isAutomatic} onChange={(e) => update("isAutomatic", e.target.checked)} /> Automatic campaign (no code)
+                  </label>
+                </div>
+                <label className="block text-sm text-brand-black/75">Description<textarea className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.description} onChange={(e) => update("description", e.target.value)} rows={2} placeholder="Customer-facing summary" /></label>
+                <Input label="Banner image URL" value={form.bannerImage} onChange={(e) => update("bannerImage", e.target.value)} placeholder="https://..." />
+              </Section>
+
+              <Section title="Discount">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm text-brand-black/75">Discount type<select className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.discountType} onChange={(e) => update("discountType", e.target.value as DiscountType)}><option value="PERCENTAGE">Percentage</option><option value="FIXED_AMOUNT">Fixed amount (pesewas)</option><option value="FREE_DELIVERY">Free delivery</option></select></label>
+                  <Input label={form.discountType === "PERCENTAGE" ? "Discount (%)" : form.discountType === "FIXED_AMOUNT" ? "Discount (pesewas)" : "Value (ignored)"} type="number" value={form.discountValue} onChange={(e) => update("discountValue", Number(e.target.value))} disabled={form.discountType === "FREE_DELIVERY"} />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Max discount (pesewas)" type="number" value={form.maxDiscountPesewas} onChange={(e) => update("maxDiscountPesewas", e.target.value)} />
+                  <Input label="Min subtotal (pesewas)" type="number" value={form.minSubtotalPesewas} onChange={(e) => update("minSubtotalPesewas", Number(e.target.value))} />
+                </div>
+              </Section>
+
+              <Section title="Eligibility">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm text-brand-black/75">Scope<select className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.scope} onChange={(e) => update("scope", e.target.value as Scope)}><option value="ORDER">Whole order</option><option value="PRODUCT">Specific products</option><option value="CATEGORY">Specific categories</option></select></label>
+                  <label className="block text-sm text-brand-black/75">Fulfilment<select className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.fulfilmentType} onChange={(e) => update("fulfilmentType", e.target.value as Fulfilment)}><option value="ALL">All</option><option value="DELIVERY">Delivery only</option><option value="PICKUP">Pickup only</option></select></label>
+                </div>
+                <Input label="Eligible product IDs (comma-separated)" value={form.eligibleProductIds} onChange={(e) => update("eligibleProductIds", e.target.value)} />
+                <Input label="Eligible category slugs (comma-separated)" value={form.eligibleCategorySlugs} onChange={(e) => update("eligibleCategorySlugs", e.target.value)} />
+                <Input label="Excluded product IDs (comma-separated)" value={form.excludedProductIds} onChange={(e) => update("excludedProductIds", e.target.value)} />
+              </Section>
+
+              <Section title="Schedule & limits">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block text-sm text-brand-black/75">Start<input type="datetime-local" className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.startsAt} onChange={(e) => update("startsAt", e.target.value)} /></label>
+                  <label className="block text-sm text-brand-black/75">End<input type="datetime-local" className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.endsAt} onChange={(e) => update("endsAt", e.target.value)} /></label>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input label="Max total redemptions" type="number" value={form.maxRedemptions} onChange={(e) => update("maxRedemptions", e.target.value)} />
+                  <Input label="Max per customer" type="number" value={form.maxRedemptionsPerCustomer} onChange={(e) => update("maxRedemptionsPerCustomer", e.target.value)} />
+                </div>
+                <label className="block text-sm text-brand-black/75">Status<select className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm outline-none focus:border-accent/40" value={form.status} onChange={(e) => update("status", e.target.value as PromotionStatus)}>{["DRAFT","SCHEDULED","ACTIVE","EXPIRED","DISABLED","ARCHIVED"].map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
+              </Section>
+
+              <Section title="Rules">
+                <div className="grid gap-2 text-sm text-brand-black/75 sm:grid-cols-2">
+                  <label className="flex gap-2"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => update("newCustomersOnly", e.target.checked)} /> New customers only</label>
+                  <label className="flex gap-2"><input type="checkbox" checked={form.firstOrderOnly} onChange={(e) => update("firstOrderOnly", e.target.checked)} /> First order only</label>
+                  <label className="flex gap-2"><input type="checkbox" checked={form.canCombineWithOtherPromotions} onChange={(e) => update("canCombineWithOtherPromotions", e.target.checked)} /> Combine with other promos</label>
+                  <label className="flex gap-2"><input type="checkbox" checked={form.canCombineWithEventDiscounts} onChange={(e) => update("canCombineWithEventDiscounts", e.target.checked)} /> Combine with event discounts</label>
+                </div>
+              </Section>
+
+              <div className="flex flex-wrap gap-2 border-t border-black/8 pt-4">
+                <Button onClick={() => void save()} disabled={saving} className="rounded-full px-5">{saving ? "Saving..." : editingId ? "Update promotion" : "Create promotion"}</Button>
+                <Button variant="outline" onClick={startCreate} className="rounded-full">Clear</Button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
+
+      {editingId && (
+        <section className="mt-6 rounded-3xl border border-black/8 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/40">Performance</p>
+              <h3 className="mt-1 font-display text-2xl text-brand-black">{detail?.name || "Promotion performance"}</h3>
+              <p className="mt-1 text-sm text-black/50">Real redemption and discount impact for this campaign.</p>
+            </div>
+            {detail ? <StatusPill status={detail.status} /> : null}
+          </div>
+
+          {analyticsLoading && !analytics ? (
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">{[1,2,3,4,5].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl bg-black/[0.04]" />)}</div>
+          ) : analytics && detail ? (
+            <>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                <StatCard label="Successful redemptions" value={String(analytics.totalSuccessfulRedemptions)} hint="Applied to orders" tone="accent" />
+                <StatCard label="Discount granted" value={formatGhs(analytics.totalDiscountGrantedPesewas)} hint="Total value given" />
+                <StatCard label="Pending reservations" value={String(analytics.pendingReservations)} hint="In checkout / unpaid window" tone={analytics.pendingReservations > 0 ? "warn" : "default"} />
+                <StatCard label="Failed / released" value={String(analytics.failedOrReleased)} hint="Did not convert" />
+                <StatCard label="Remaining capacity" value={analytics.remainingCapacity === null ? "Unlimited" : String(analytics.remainingCapacity)} hint={detail.maxRedemptions ? `Cap ${detail.maxRedemptions}` : "No cap set"} />
+              </div>
+
+              <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+                <div className="rounded-2xl border border-black/8 bg-black/[0.015] p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-semibold text-brand-black">Redemption usage</h4>
+                    {usageRate !== null ? <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${usageRate >= 90 ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>{usageRate}% used</span> : <span className="text-xs text-black/40">No cap</span>}
+                  </div>
+                  <div className="mt-4"><ProgressBar value={analytics.totalSuccessfulRedemptions} max={detail.maxRedemptions} /></div>
+                  <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+                    <div className="rounded-xl bg-white p-3 border border-black/6"><div className="text-black/45 text-xs">Code</div><div className="mt-1 font-mono font-medium text-brand-black">{detail.code || (detail.isAutomatic ? "Automatic" : "—")}</div></div>
+                    <div className="rounded-xl bg-white p-3 border border-black/6"><div className="text-black/45 text-xs">Window</div><div className="mt-1 font-medium text-brand-black text-xs">{fmtDate(detail.startsAt)} → {fmtDate(detail.endsAt)}</div></div>
+                  </div>
+                  <div className="mt-5">
+                    <h5 className="text-xs font-semibold uppercase tracking-[0.14em] text-black/45">Redemptions over time</h5>
+                    <div className="mt-3"><MiniBars data={analytics.redemptionsByDate || []} /></div>
+                  </div>
+                </div>
+
+                <div className="rounded-2xl border border-black/8 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <h4 className="text-sm font-semibold text-brand-black">Recent redemptions</h4>
+                    <span className="text-xs text-black/40">{redemptions.length} shown</span>
+                  </div>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full min-w-[420px] text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-black/8 text-[11px] uppercase tracking-[0.14em] text-black/40">
+                          <th className="py-2 pr-3 font-semibold">Order</th>
+                          <th className="py-2 pr-3 font-semibold">Date</th>
+                          <th className="py-2 pr-3 font-semibold">Status</th>
+                          <th className="py-2 text-right font-semibold">Discount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {redemptions.length === 0 ? (
+                          <tr><td colSpan={4} className="py-8 text-center text-sm text-black/45">No redemptions yet.</td></tr>
+                        ) : redemptions.map((r) => (
+                          <tr key={r.id} className="border-b border-black/[0.05] last:border-0">
+                            <td className="py-3 pr-3">
+                              <div className="font-medium text-brand-black">{r.orderReference || "No order"}</div>
+                              <div className="text-[11px] text-black/40">{r.codeUsed ? `Code: ${r.codeUsed}` : "—"}</div>
+                            </td>
+                            <td className="py-3 pr-3 text-xs text-black/55">{fmtDateTime(r.createdAt)}</td>
+                            <td className="py-3 pr-3"><RedemptionStatus status={r.status} /></td>
+                            <td className="py-3 text-right font-semibold text-brand-black">{formatGhs(r.discountPesewas)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="mt-5 rounded-2xl border border-dashed border-black/10 p-8 text-center text-sm text-black/45">Select a promotion to load performance.</div>
+          )}
+        </section>
+      )}
     </div>
   );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-black/7 bg-black/[0.015] p-4">
+      <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-black/45">{title}</h3>
+      <div className="mt-3 space-y-3">{children}</div>
+    </div>
+  );
+}
+
+function RedemptionStatus({ status }: { status: string }) {
+  const s = status.toUpperCase();
+  const cls = s === "APPLIED" || s === "SUCCESSFUL" ? "bg-emerald-100 text-emerald-800"
+    : s === "RESERVED" || s === "PENDING" ? "bg-amber-100 text-amber-800"
+    : s === "RELEASED" || s === "FAILED" ? "bg-red-100 text-red-700"
+    : "bg-black/[0.06] text-black/55";
+  return <span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${cls}`}>{status}</span>;
+}
+
+function filteredCountLabel(loading: boolean, count: number) {
+  if (loading) return "Loading...";
+  return `${count} campaign${count === 1 ? "" : "s"}`;
 }
