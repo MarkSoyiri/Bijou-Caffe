@@ -9,6 +9,7 @@ import {
   BookUser, CreditCard, Bike, Truck, Users, Settings, LogOut, Menu, X, ScrollText, BadgePercent, BarChart3, Radio, Mail, Bell, ChevronLeft, ChevronRight, ExternalLink
 } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import { StaffNotificationBell } from "@/components/notifications/staff-notification-bell";
 
 type AuthUser = { id: string; fullName: string; email: string; role: string };
 
@@ -149,9 +150,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <div className="font-display text-xl leading-none text-brand-black">Bijou <span className="text-[#6FAF54]">Admin</span></div>
           <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-brand-black/40">Operations</p>
         </div>
-        <button onClick={() => setOpen((v) => !v)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-black/10 bg-white text-brand-black hover:bg-black/[0.03]" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="admin-mobile-nav">
-          {open ? <X size={18} /> : <Menu size={18} />}
-        </button>
+        <div className="flex items-center gap-2">
+          {user && <StaffNotificationBell scope={user.role === "KITCHEN_STAFF" ? "kitchen" : "admin"} href="/admin/notifications" />}
+          <button onClick={() => setOpen((v) => !v)} className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-black/10 bg-white text-brand-black hover:bg-black/[0.03]" aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="admin-mobile-nav">
+            {open ? <X size={18} /> : <Menu size={18} />}
+          </button>
+        </div>
       </div>
 
       <div className={"fixed inset-0 z-40 bg-black/40 transition-opacity duration-200 md:hidden " + (open ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none")} onClick={() => setOpen(false)} aria-hidden="true" />
@@ -239,7 +243,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </aside>
-        <div className="min-w-0">{children}</div>
+        <div className="min-w-0">
+          <div className="hidden md:flex sticky top-0 z-30 items-center justify-between gap-4 border-b border-black/8 bg-[#F4F4EF]/92 px-6 py-3 backdrop-blur">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-black/35">Bijou Admin</p>
+              <p className="mt-0.5 truncate text-sm text-brand-black/60">{user?.fullName ? `Signed in as ${user.fullName}` : "Operations dashboard"}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              {user && <StaffNotificationBell scope={user.role === "KITCHEN_STAFF" ? "kitchen" : "admin"} href="/admin/notifications" />}
+            </div>
+          </div>
+          {children}
+        </div>
       </div>
 
       {orderToast && canSeeOrders && (

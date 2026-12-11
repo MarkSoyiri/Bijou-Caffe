@@ -36,19 +36,26 @@ self.addEventListener("push", (event) => {
   const body = payload.body || "You have a new order update.";
   const url = payload.url || "/notifications";
   const tag = payload.tag || (payload.orderReference ? `bijou-order-${payload.orderReference}` : undefined);
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  event.waitUntil((async () => {
+    // Avoid duplicate visible notification when the app is already focused (socket/in-app handles it).
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const hasFocused = clients.some((c) => c.visibilityState === "visible" && c.focused);
+    if (hasFocused) {
+      clients.forEach((c) => c.postMessage({ type: "PUSH_RECEIVED", payload: { title, body, url, tag } }));
+      return;
+    }
+    await self.registration.showNotification(title, {
       body,
       icon: "/icons/icon-192x192.png",
       badge: "/icons/icon-192x192.png",
-      data: { url },
+      data: { url, ...payload },
       tag,
       renotify: Boolean(tag),
       silent: false,
       vibrate: [120, 60, 120],
       requireInteraction: false,
-    })
-  );
+    });
+  })());
 });
 
 self.addEventListener("notificationclick", (event) => {

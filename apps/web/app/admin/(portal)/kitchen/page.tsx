@@ -1,10 +1,11 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Bell, BellOff, CheckCircle2, ChefHat, Clock3, Loader2, Package, RefreshCw, Truck, UtensilsCrossed, Volume2, VolumeX } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
-import { getNotifySoundEnabled, installNotifyAudioUnlock, playNotifySound, setNotifySoundEnabled } from "@/lib/notify-sound";
+import { getNotifySoundEnabled, installNotifyAudioUnlock, setNotifySoundEnabled } from "@/lib/notify-sound";
 
 type OrderItem = {
   name: string;
@@ -53,6 +54,8 @@ function urgency(mins: number): "normal" | "near" | "overdue" {
 
 export default function KitchenPage() {
   const { push } = useToast();
+  const searchParams = useSearchParams();
+  const highlightRef = (searchParams.get("ref") || "").trim().toUpperCase();
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -88,13 +91,13 @@ export default function KitchenPage() {
       const next = data.orders ?? [];
       const nextIds = new Set(next.map((o) => o.id));
 
-      // Detect genuinely new orders (not first load).
+      // Detect genuinely new orders (not first load). Visual flash only here;
+      // real-time notification bell handles sound/push to avoid duplicates.
       if (knownIdsRef.current) {
         const added = next.filter((o) => !knownIdsRef.current!.has(o.id));
         const addedNew = added.filter((o) => (COLUMNS[0].statuses as readonly string[]).includes(o.orderStatus));
         if (addedNew.length > 0) {
           setNewOrderFlash(Date.now());
-          if (soundOn) void playNotifySound("kitchen");
         }
       }
       knownIdsRef.current = nextIds;
@@ -156,6 +159,12 @@ export default function KitchenPage() {
   };
 
   const hasNewFlash = newOrderFlash > 0 && Date.now() - newOrderFlash < 12000;
+
+  useEffect(() => {
+    if (!highlightRef || loading) return;
+    const el = document.getElementById(`kitchen-order-${highlightRef}`);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [highlightRef, loading, orders]);
 
   return (
     <div className="min-h-full bg-[#F6F6F3]">
@@ -289,12 +298,15 @@ export default function KitchenPage() {
                         return (
                           <article
                             key={o.id}
+                            id={`kitchen-order-${o.reference}`}
                             className={`rounded-xl border p-3.5 sm:p-4 transition-colors ${
-                              level === "overdue"
-                                ? "border-red-200 bg-[#FFF8F7]"
-                                : level === "near"
-                                  ? "border-amber-200 bg-[#FFFBF2]"
-                                  : "border-black/10 bg-[#FCFCFA]"
+                              highlightRef && o.reference.toUpperCase() === highlightRef
+                                ? "border-[#7ACD5D] bg-[#F4FAF1] ring-2 ring-[#7ACD5D]/20"
+                                : level === "overdue"
+                                  ? "border-red-200 bg-[#FFF8F7]"
+                                  : level === "near"
+                                    ? "border-amber-200 bg-[#FFFBF2]"
+                                    : "border-black/10 bg-[#FCFCFA]"
                             }`}
                           >
                             <div className="flex items-start justify-between gap-3">

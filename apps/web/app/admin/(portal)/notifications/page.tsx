@@ -35,6 +35,8 @@ function badge(status: string) {
   return "bg-gray-50 text-gray-700 border-gray-200";
 }
 
+type MyNotification = { id: string; title: string; message: string; orderReference: string | null; actionUrl?: string | null; readAt: string | null; createdAt: string; };
+
 export default function AdminNotificationsPage() {
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
@@ -43,13 +45,30 @@ export default function AdminNotificationsPage() {
   const [q, setQ] = useState("");
   const [soundOn, setSoundOn] = useState<boolean>(() => getNotifySoundEnabled("admin"));
   const [browserPerm, setBrowserPerm] = useState<string>(() => getBrowserNotificationPermission());
+  const [canSeeAudit, setCanSeeAudit] = useState(false);
   useEffect(() => { setNotifySoundEnabled("admin", soundOn); }, [soundOn]);
   useEffect(() => installNotifyAudioUnlock(), []);
+  useEffect(() => { apiFetch<{ user: { role: string } }>("/admin/me").then((d) => setCanSeeAudit(["ADMIN","MANAGER"].includes(d.user.role))).catch(() => {}); }, []);
+
+  const myQ = useQuery({
+    queryKey: ["notifications", "personal-admin-page"],
+    queryFn: () => apiFetch<{ notifications: MyNotification[]; unreadCount: number }>(`/notifications?page=1&limit=30`),
+    refetchInterval: 20000,
+  });
+  const markMine = useMutation({
+    mutationFn: (id: string) => apiFetch(`/notifications/${id}/read`, { method: "PATCH" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["notifications"] }); void qc.invalidateQueries({ queryKey: ["notifications-unread-count"] }); },
+  });
+  const markAllMine = useMutation({
+    mutationFn: () => apiFetch(`/notifications/read-all`, { method: "POST" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["notifications"] }); void qc.invalidateQueries({ queryKey: ["notifications-unread-count"] }); },
+  });
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["admin-notifications", page, status, channel, q],
     queryFn: () => apiFetch<Resp>(`/admin/notifications?page=${page}&limit=25&status=${encodeURIComponent(status)}&channel=${encodeURIComponent(channel)}&q=${encodeURIComponent(q)}`),
     retry: false,
+    enabled: canSeeAudit,
   });
 
   const retry = useMutation({
@@ -91,6 +110,38 @@ export default function AdminNotificationsPage() {
       </div>
       <p className="text-[11px] text-brand-black/45">In-app sound plays after you interact with this page. Desktop alert sound/visibility depends on browser and OS notification settings.</p>
       <PushSettingsCard compact />
+
+      <div className="rounded-2xl border border-black/10 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-brand-black">My notifications</h2>
+            <p className="text-sm text-brand-black/55">Personal alerts for your account. {myQ.data?.unreadCount ?? 0} unread.</p>
+          </div>
+          <button type="button" onClick={() => markAllMine.mutate()} disabled={markAllMine.isPending || (myQ.data?.unreadCount ?? 0) === 0} className="rounded-full border border-black/10 bg-white px-3 py-2 text-[12px] font-semibold text-brand-black/70 hover:bg-black/[0.02] disabled:opacity-50">Mark all read</button>
+        </div>
+        <div className="mt-3 space-y-2">
+          {(myQ.data?.notifications ?? []).length === 0 ? (
+            <p className="py-4 text-sm text-brand-black/55">No notifications yet.</p>
+          ) : (myQ.data?.notifications ?? []).map((n) => (
+            <button key={n.id} onClick={() => { if (!n.readAt) markMine.mutate(n.id); if (n.actionUrl) window.location.href = n.actionUrl; }} className={`block w-full rounded-xl border px-3 py-3 text-left ${!n.readAt ? "border-[#7ACD5D]/20 bg-[#F5FAF2]" : "border-black/8 bg-white hover:bg-black/[0.01]"}`}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className={`text-sm ${!n.readAt ? "font-semibold text-brand-black" : "font-medium text-brand-black/80"}`}>{n.title}</p>
+                  <p className="mt-1 text-xs text-brand-black/60">{n.message}</p>
+                  <p className="mt-1 text-[10px] text-brand-black/40">{fmt(n.createdAt)}{n.orderReference ? ` · ${n.orderReference}` : ""}</p>
+                </div>
+                {!n.readAt && <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-[#7ACD5D]" />}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {canSeeAudit && (<>
+      <div className="pt-1">
+        <h2 className="text-base font-semibold text-brand-black">Delivery & audit log</h2>
+        <p className="text-sm text-brand-black/55">System delivery records for email/SMS/push/in-app channels.</p>
+      </div>
 
       <div className="grid gap-3 rounded-2xl border border-black/10 bg-white p-4 md:grid-cols-4">
         <input value={q} onChange={(e) => { setPage(1); setQ(e.target.value); }} placeholder="Search reference, type, title" className="h-10 rounded-xl border border-black/10 px-3 text-sm outline-none focus:border-accent/40" />
@@ -172,6 +223,7 @@ export default function AdminNotificationsPage() {
           <button type="button" disabled={page >= pagination.pages} onClick={() => setPage((p) => p + 1)} className="rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-brand-black disabled:opacity-40">Next</button>
         </div>
       )}
+      </>)}
     </div>
   );
 }

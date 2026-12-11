@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LayoutDashboard, Package, History, User, Power, LogOut } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { StaffNotificationBell } from "@/components/notifications/staff-notification-bell";
 
 type Me = { user: { fullName: string; email: string; phone?: string | null; role: string } };
 type RiderProfile = {
@@ -119,6 +120,9 @@ export function RiderPortalShell({ children }: { children: React.ReactNode }) {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            <div className="[&_button]:border-white/15 [&_button]:bg-white/[0.04] [&_button]:text-white [&_button:hover]:bg-white/[0.08]">
+              <StaffNotificationBell scope="rider" href="/rider/notifications" />
+            </div>
             <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 lg:flex">
               <span className={`h-2 w-2 rounded-full ${isOnline ? "bg-[#7ACD5D] shadow-[0_0_0_3px_rgba(122,205,93,0.14)]" : "bg-white/25"}`} />
               <span className="text-[11px] font-medium tracking-[0.02em] text-white/75">{isOnline ? "Online" : "Offline"}</span>

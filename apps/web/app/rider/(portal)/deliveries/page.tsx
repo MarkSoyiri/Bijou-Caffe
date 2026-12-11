@@ -7,7 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
 import { DeliveryProgress, EmptyState, ListSkeleton, StatusBadge } from "@/components/rider/rider-ui";
-import { getNotifySoundEnabled, installNotifyAudioUnlock, playNotifySound, setNotifySoundEnabled, showBrowserNotification } from "@/lib/notify-sound";
+import { getNotifySoundEnabled, installNotifyAudioUnlock, setNotifySoundEnabled } from "@/lib/notify-sound";
 
 const DeliveryLocationMap = dynamic(() => import("@/components/ui/delivery-location-map").then((m) => m.DeliveryLocationMap), { ssr: false });
 
@@ -83,13 +83,7 @@ export default function RiderDeliveriesPage() {
         const fresh = assignedIds.filter((id) => !seenAssignedRef.current.has(id));
         if (fresh.length > 0) {
           fresh.forEach((id) => seenAssignedRef.current.add(id));
-          if (getNotifySoundEnabled("rider")) void playNotifySound("rider");
-          const first = next.find((x) => x.id === fresh[0]);
-          void showBrowserNotification("New delivery assignment", {
-            body: first?.orderReference ? `Order ${first.orderReference} was assigned to you.` : "You have a new delivery assignment.",
-            tag: `bijou-rider-assignment-${fresh[0]}`,
-            url: "/rider/deliveries",
-          });
+          // Real-time notification bell handles sound/browser notification to avoid duplicates.
         }
         // Keep seen set from growing unbounded.
         seenAssignedRef.current = new Set(assignedIds);
