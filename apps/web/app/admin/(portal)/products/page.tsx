@@ -188,7 +188,7 @@ export default function AdminProductsPage() {
   }
 
   async function archive(id: string, name: string) {
-    if (!confirm(`Archive "${name}"? It will be removed from the customer menu.`)) return;
+    if (!confirm(`Archive "${name}"? It will be removed from the customer menu but kept in the database.`)) return;
     try {
       await apiFetch(`/admin/products/${id}`, { method: "DELETE" });
       notify("success", "Product archived");
@@ -196,6 +196,18 @@ export default function AdminProductsPage() {
       await load();
     } catch (e: any) {
       notify("error", e?.message || "Archive failed");
+    }
+  }
+
+  async function removeProduct(id: string, name: string) {
+    if (!confirm(`Permanently delete "${name}"? This cannot be undone.`)) return;
+    try {
+      await apiFetch(`/admin/products/${id}?permanent=true`, { method: "DELETE" });
+      notify("success", "Product deleted");
+      if (editing?.id === id) setEditing(null);
+      await load();
+    } catch (e: any) {
+      notify("error", e?.message || "Delete failed");
     }
   }
 
@@ -302,7 +314,8 @@ export default function AdminProductsPage() {
                       <button type="button" className={secondaryBtn} onClick={() => void quickToggle(product, { availability: product.availability === "AVAILABLE" ? "UNAVAILABLE" : "AVAILABLE" })}>
                         {product.availability === "AVAILABLE" ? "Mark unavailable" : "Mark available"}
                       </button>
-                      <button type="button" className={dangerBtn} onClick={() => void archive(product.id, product.name)}>Archive</button>
+                      <button type="button" className={secondaryBtn} onClick={() => void archive(product.id, product.name)}>Archive</button>
+                      <button type="button" className={dangerBtn} onClick={() => void removeProduct(product.id, product.name)}>Delete</button>
                     </div>
                   </div>
                 </div>
