@@ -25,7 +25,7 @@ export default function AdminSettingsPage() {
     setSaving(true);
     try {
       const payload: any = {};
-      for (const k of ["cafeInfo","contact","openingHours","delivery","operations","preparation","notifications","announcements","dispatch","reservations"]) {
+      for (const k of ["cafeInfo","contact","openingHours","delivery","operations","preparation","notifications","announcements","dispatch","reservations","orderConfirmation"]) {
         if (settings?.[k] !== undefined) payload[k] = settings[k];
       }
       if (payload.contact) {
@@ -77,6 +77,7 @@ export default function AdminSettingsPage() {
   const delivery = settings.delivery || {};
   const dispatch = settings.dispatch || {};
   const reservations = settings.reservations || {};
+  const orderConfirmation = settings.orderConfirmation || { mode: "MANUAL" };
   const hours: any[] = Array.isArray(settings.openingHours) ? settings.openingHours : [];
   const updateHour = (idx: number, key: string, value: any) => {
     const next = hours.map((h, i) => i === idx ? { ...h, [key]: value } : h);
@@ -84,6 +85,15 @@ export default function AdminSettingsPage() {
   };
   const addHour = () => set(["openingHours"], [...hours, { day: "Monday", open: "09:00", close: "21:00", closed: false }]);
   const removeHour = (idx: number) => set(["openingHours"], hours.filter((_, i) => i !== idx));
+
+  const changeOrderConfirmationMode = (mode: "AUTOMATIC" | "MANUAL") => {
+    if (mode === (orderConfirmation.mode || "MANUAL")) return;
+    const msg = mode === "AUTOMATIC"
+      ? "Switch to Automatic confirmation?\n\nNew orders will be confirmed and sent to Kitchen automatically after successful Paystack payment verification. Existing pending orders will not be changed."
+      : "Switch to Manual confirmation?\n\nNew paid orders will wait for an admin to confirm them before Kitchen receives them. Existing pending orders will not be changed.";
+    if (!window.confirm(msg)) return;
+    set(["orderConfirmation", "mode"], mode);
+  };
 
   return (
     <div className="p-6 sm:p-8 max-w-5xl">
@@ -97,6 +107,38 @@ export default function AdminSettingsPage() {
       </div>
 
       <div className="mt-8 space-y-6">
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="font-semibold">Order Confirmation</h2>
+              <p className="mt-1 text-sm text-brand-black/70">Choose how paid orders are confirmed before Kitchen receives them.</p>
+            </div>
+            <span className={`inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold ${orderConfirmation.mode === "AUTOMATIC" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+              {orderConfirmation.mode === "AUTOMATIC" ? "Automatic" : "Manual"}
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className={`rounded-xl border p-4 cursor-pointer transition ${orderConfirmation.mode === "AUTOMATIC" ? "border-emerald-400 bg-emerald-50/40" : "border-black/10 bg-white hover:bg-black/[0.02]"}`}>
+              <div className="flex items-start gap-3">
+                <input type="radio" name="orderConfirmationMode" checked={orderConfirmation.mode === "AUTOMATIC"} onChange={() => changeOrderConfirmationMode("AUTOMATIC")} className="mt-1" />
+                <div>
+                  <p className="text-sm font-semibold text-brand-black">Automatic confirmation</p>
+                  <p className="mt-1 text-xs leading-5 text-brand-black/70">After Paystack payment is successfully verified, the order is confirmed automatically and sent to Kitchen immediately.</p>
+                </div>
+              </div>
+            </label>
+            <label className={`rounded-xl border p-4 cursor-pointer transition ${orderConfirmation.mode !== "AUTOMATIC" ? "border-amber-400 bg-amber-50/40" : "border-black/10 bg-white hover:bg-black/[0.02]"}`}>
+              <div className="flex items-start gap-3">
+                <input type="radio" name="orderConfirmationMode" checked={orderConfirmation.mode !== "AUTOMATIC"} onChange={() => changeOrderConfirmationMode("MANUAL")} className="mt-1" />
+                <div>
+                  <p className="text-sm font-semibold text-brand-black">Manual confirmation</p>
+                  <p className="mt-1 text-xs leading-5 text-brand-black/70">After Paystack payment is verified, the order stays paid but awaiting admin confirmation. Kitchen receives it only after an admin confirms.</p>
+                </div>
+              </div>
+            </label>
+          </div>
+          <p className="text-xs text-brand-black/60">Changing this affects new orders only. Existing pending orders are not auto-confirmed or dispatched.</p>
+        </section>
         <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
           <h2 className="font-semibold">Cafe Information</h2>
           <label className="block text-sm">Name<input value={cafe.name || ""} onChange={(e)=>set(["cafeInfo","name"], e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
