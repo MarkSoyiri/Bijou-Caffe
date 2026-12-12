@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
+import { dashboardForRole, safeNextPath } from "@/lib/staff-auth";
 
 declare global {
   interface Window {
@@ -16,14 +17,7 @@ declare global {
   }
 }
 
-function safeNextPath(value: string | null) {
-  if (!value) return null;
-  if (!value.startsWith("/") || value.startsWith("//")) return null;
-  // Some browsers normalise "/\evil.com" to "//evil.com"; reject backslashes
-  // and control characters so `next` can never leave the site.
-  if (/[\\\u0000-\u001F\u007F]/.test(value)) return null;
-  return value;
-}
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -69,10 +63,7 @@ export default function LoginPage() {
           pushRef.current("Signed in successfully", "success");
           const role = data.user.role;
           const dest = nextPathRef.current;
-          let target = dest || "/account";
-          if (dest && role === "CUSTOMER") target = dest;
-          else if (role === "RIDER") target = "/rider/dashboard";
-          else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") target = "/admin/dashboard";
+          const target = role === "CUSTOMER" ? (dest || "/account") : dashboardForRole(role);
           window.location.assign(target);
         })
         .catch((err) => {
@@ -143,10 +134,7 @@ export default function LoginPage() {
       });
       push("Signed in successfully", "success");
       const role = data.user.role;
-      let target = nextPath || "/account";
-      if (nextPath && role === "CUSTOMER") target = nextPath;
-      else if (role === "RIDER") target = "/rider/dashboard";
-      else if (role === "ADMIN" || role === "MANAGER" || role === "KITCHEN_STAFF") target = "/admin/dashboard";
+      const target = role === "CUSTOMER" ? (nextPath || "/account") : dashboardForRole(role);
       window.location.assign(target);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Login failed");
@@ -229,6 +217,9 @@ export default function LoginPage() {
         <Link href={nextPath ? `/register?next=${encodeURIComponent(nextPath)}` : "/register"} className="font-semibold text-accent transition hover:text-accent-deep">
           Create an account
         </Link>
+      </p>
+      <p className="mt-3 text-center text-[12px] text-brand-black/40">
+        Staff member? <Link href="/staff-login" className="font-semibold text-brand-black/60 hover:text-accent">Choose your workspace</Link>
       </p>
     </CustomerAuthLayout>
   );

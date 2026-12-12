@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { LoadingState } from "@/components/ui/loading-state";
+import { dashboardForRole } from "@/lib/staff-auth";
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -20,8 +21,12 @@ export function AuthGuard({ children, allowedRoles, redirectTo }: AuthGuardProps
     apiFetch<{ user: { role: string } }>("/auth/me")
       .then((data) => {
         if (!mounted) return;
-        if (allowedRoles.includes(data.user.role)) setOk(true);
-        else router.replace(redirectTo);
+        if (allowedRoles.includes(data.user.role)) {
+          setOk(true);
+          return;
+        }
+        // Authenticated but wrong workspace: send to their correct workspace.
+        router.replace(dashboardForRole(data.user.role));
       })
       .catch(() => {
         if (!mounted) return;
