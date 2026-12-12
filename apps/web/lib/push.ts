@@ -25,6 +25,15 @@ export async function getCurrentBrowserSubscription() {
   return reg.pushManager.getSubscription();
 }
 
+async function subscribeWithServerKey(reg: ServiceWorkerRegistration) {
+  const { publicKey, configured } = await apiFetch<{ publicKey: string | null; configured: boolean }>("/notifications/push/vapid-public-key");
+  if (!configured || !publicKey) throw new Error("Push notifications are not configured on the server yet.");
+  return reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(publicKey),
+  });
+}
+
 export async function enablePushNotifications() {
   if (!isPushSupported()) throw new Error("Push notifications are not supported on this browser/device.");
   if (Notification.permission === "denied") throw new Error("Browser notifications are blocked. Enable them in your browser/site settings, then try again.");
@@ -35,16 +44,19 @@ export async function enablePushNotifications() {
   const reg = await navigator.serviceWorker.register("/sw.js");
   await navigator.serviceWorker.ready;
 
-  const existing = await reg.pushManager.getSubscription();
-  let subscription = existing;
+  let subscription = await reg.pushManager.getSubscription();
 
   if (!subscription) {
-    const { publicKey, configured } = await apiFetch<{ publicKey: string | null; configured: boolean }>("/notifications/push/vapid-public-key");
-    if (!configured || !publicKey) throw new Error("Push notifications are not configured on the server yet.");
-    subscription = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(publicKey),
-    });
+    try {
+      subscription = await subscribeWithServerKey(reg);
+    } catch (err) {
+      // Recovery: stale/invalid local subscription state can block subscribe().
+      const stale = await reg.pushManager.getSubscription().catch(() => null);
+      if (stale) {
+        try { await stale.unsubscribe(); } catch {}
+      }
+      subscription = await subscribeWithServerKey(reg);
+    }
   }
 
   const json = subscription.toJSON() as any;
@@ -59,11 +71,40 @@ export async function enablePushNotifications() {
       endpoint,
       keys: { p256dh, auth },
       expirationTime: subscription.expirationTime ?? null,
-      deviceLabel: navigator.platform || null,
+      deviceLabel: typeof navigator !== "undefined" ? (navigator.platform || navigator.userAgent.slice(0, 80)) : null,
     }),
   });
 
   return { ok: true as const };
+}
+
+export async function syncPushSubscriptionIfGranted() {
+  if (!isPushSupported()) return { synced: false as const, reason: "unsupported" as const };
+  if (Notification.permission !== "granted") return { synced: false as const, reason: "permission_not_granted" as const };
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub) return { synced: false as const, reason: "no_local_subscription" as const };
+    const json = sub.toJSON() as any;
+    const endpoint = sub.endpoint;
+    const p256dh = json?.keys?.p256dh;
+    const auth = json?.keys?.auth;
+    if (!endpoint || !p256dh || !auth) return { synced: false as const, reason: "invalid_subscription" as const };
+    const { configured } = await apiFetch<{ configured: boolean; publicKey: string | null }>("/notifications/push/vapid-public-key");
+    if (!configured) return { synced: false as const, reason: "not_configured" as const };
+    await apiFetch("/notifications/push/subscribe", {
+      method: "POST",
+      body: JSON.stringify({
+        endpoint,
+        keys: { p256dh, auth },
+        expirationTime: sub.expirationTime ?? null,
+        deviceLabel: typeof navigator !== "undefined" ? (navigator.platform || navigator.userAgent.slice(0, 80)) : null,
+      }),
+    });
+    return { synced: true as const };
+  } catch {
+    return { synced: false as const, reason: "error" as const };
+  }
 }
 
 export async function disablePushNotifications() {

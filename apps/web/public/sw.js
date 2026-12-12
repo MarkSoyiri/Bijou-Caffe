@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "bijou-caffe-v8";
+﻿const CACHE_NAME = "bijou-caffe-v9";
 const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
@@ -30,19 +30,27 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data ? event.data.json() : {};
   } catch {
-    payload = { title: "Bijou Caffe", body: event.data ? String(event.data.text()) : "You have an update." };
+    try {
+      payload = { title: "Bijou Caffe", body: event.data ? event.data.text() : "You have a new update." };
+    } catch {
+      payload = { title: "Bijou Caffe", body: "You have a new update." };
+    }
   }
   const title = payload.title || "Bijou Caffe";
   const body = payload.body || "You have a new order update.";
   const url = payload.url || "/notifications";
   const tag = payload.tag || (payload.orderReference ? `bijou-order-${payload.orderReference}` : undefined);
   event.waitUntil((async () => {
-    // Avoid duplicate visible notification when the app is already focused (socket/in-app handles it).
-    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const hasFocused = clients.some((c) => c.visibilityState === "visible" && c.focused);
-    if (hasFocused) {
-      clients.forEach((c) => c.postMessage({ type: "PUSH_RECEIVED", payload: { title, body, url, tag } }));
-      return;
+    try {
+      // Avoid duplicate visible notification when the app is already focused (socket/in-app handles it).
+      const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const hasFocused = clients.some((c) => c.visibilityState === "visible" && c.focused);
+      if (hasFocused) {
+        clients.forEach((c) => { try { c.postMessage({ type: "PUSH_RECEIVED", payload: { title, body, url, tag } }); } catch {} });
+        return;
+      }
+    } catch {
+      // If client inspection fails, still show the notification.
     }
     await self.registration.showNotification(title, {
       body,
@@ -60,19 +68,19 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || "/notifications";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.includes(self.location.origin) && "focus" in client) {
-          client.navigate(url);
-          return client.focus();
-        }
+  const rawUrl = (event.notification.data && event.notification.data.url) || "/notifications";
+  const targetUrl = new URL(rawUrl, self.location.origin).href;
+  event.waitUntil((async () => {
+    const clientList = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clientList) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        try { await client.navigate(targetUrl); } catch {}
+        return client.focus();
       }
-      if (self.clients.openWindow) return self.clients.openWindow(url);
-      return undefined;
-    })
-  );
+    }
+    if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+    return undefined;
+  })());
 });
 
 function offlineNavigationResponse() {
@@ -125,4 +133,47 @@ self.addEventListener("fetch", (event) => {
       return cached || network;
     })
   );
+});
+
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil((async () => {
+    try {
+      const oldSub = event.oldSubscription;
+      const oldEndpoint = oldSub && oldSub.endpoint ? oldSub.endpoint : null;
+      let newSub = event.newSubscription || null;
+      if (!newSub) {
+        // Best-effort resubscribe using server VAPID key.
+        const keyRes = await fetch("/api/v1/notifications/push/vapid-public-key", { credentials: "include" });
+        if (keyRes.ok) {
+          const data = await keyRes.json().catch(() => ({}));
+          const publicKey = data && (data.publicKey || (data.data && data.data.publicKey));
+          if (publicKey) {
+            const padding = "=".repeat((4 - (String(publicKey).length % 4)) % 4);
+            const base64 = (String(publicKey) + padding).replace(/-/g, "+").replace(/_/g, "/");
+            const raw = atob(base64);
+            const appServerKey = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i += 1) appServerKey[i] = raw.charCodeAt(i);
+            newSub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: appServerKey });
+          }
+        }
+      }
+      if (!newSub) return;
+      const json = newSub.toJSON ? newSub.toJSON() : {};
+      const body = {
+        endpoint: newSub.endpoint,
+        keys: { p256dh: json?.keys?.p256dh, auth: json?.keys?.auth },
+        expirationTime: newSub.expirationTime ?? null,
+        oldEndpoint,
+      };
+      if (!body.endpoint || !body.keys.p256dh || !body.keys.auth) return;
+      await fetch("/api/v1/notifications/push/subscribe", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }).catch(() => undefined);
+    } catch {
+      // Client will attempt re-sync next time the app is opened.
+    }
+  })());
 });

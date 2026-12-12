@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
-import { disablePushNotifications, enablePushNotifications, getPushStatus, isPushSupported } from "@/lib/push";
+import { disablePushNotifications, enablePushNotifications, getPushStatus, isPushSupported, syncPushSubscriptionIfGranted } from "@/lib/push";
 
 export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
   const [status, setStatus] = useState<"idle" | "loading" | "enabling" | "disabling" | "enabled" | "unsupported" | "denied" | "error">("loading");
@@ -18,7 +18,26 @@ export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
         const s = await getPushStatus();
         if (cancelled) return;
         setConfigured(s.configured);
-        setStatus(s.subscribed && typeof Notification !== "undefined" && Notification.permission === "granted" ? "enabled" : "idle");
+        const granted = typeof Notification !== "undefined" && Notification.permission === "granted";
+        if (s.subscribed && granted) {
+          setStatus("enabled");
+          // Best-effort sync keeps server record fresh (role/user/device changes).
+          void syncPushSubscriptionIfGranted();
+          return;
+        }
+        // If browser permission is granted and local subscription exists but server has no record, sync it.
+        if (granted && s.configured) {
+          const reg = await navigator.serviceWorker.ready.catch(() => null);
+          const local = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+          if (local) {
+            const synced = await syncPushSubscriptionIfGranted();
+            if (!cancelled && synced.synced) {
+              setStatus("enabled");
+              return;
+            }
+          }
+        }
+        if (!cancelled) setStatus("idle");
       } catch {
         if (!cancelled) setStatus("idle");
       }
