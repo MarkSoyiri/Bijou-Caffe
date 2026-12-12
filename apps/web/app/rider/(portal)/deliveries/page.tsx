@@ -487,7 +487,7 @@ export default function RiderDeliveriesPage() {
               <div>
                 <h2 id="confirm-delivery-title" className="text-xl font-semibold tracking-tight text-brand-black">Confirm Delivery</h2>
                 <p className="mt-2 text-sm leading-6 text-brand-black/60">
-                  Confirm that order <span className="font-semibold text-brand-black">{confirmDelivery.orderReference}</span> was handed over. Add the recipient name if available.
+                  Confirm order <span className="font-semibold text-brand-black">{confirmDelivery.orderReference}</span> was delivered.
                 </p>
               </div>
             </div>
