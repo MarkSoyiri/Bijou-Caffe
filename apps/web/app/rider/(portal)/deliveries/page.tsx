@@ -114,6 +114,20 @@ export default function RiderDeliveriesPage() {
     [deliveries],
   );
 
+  const confirmDelivery = confirming?.status === "DELIVERED"
+    ? activeDeliveries.find((d) => d.id === confirming.id) ?? deliveries.find((d) => d.id === confirming.id) ?? null
+    : null;
+  const confirmBusy = confirmDelivery ? busy === `${confirmDelivery.id}:DELIVERED` : false;
+
+  useEffect(() => {
+    if (!confirmDelivery) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !confirmBusy) setConfirming(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmDelivery, confirmBusy]);
+
   async function runAction(key: string, fn: () => Promise<any>, successMessage: string) {
     setBusy(key);
     try {
@@ -427,28 +441,7 @@ export default function RiderDeliveriesPage() {
                         ))}
                       </div>
 
-                      {activeConfirm === "DELIVERED" && confirming?.id === d.id && (
-                        <div className="rounded-2xl border border-black/10 bg-white p-4">
-                          <p className="text-sm font-semibold text-brand-black">Confirm delivery</p>
-                          <p className="mt-1 text-[12px] leading-5 text-brand-black/55">Add optional details before completing this delivery.</p>
-                          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                            <label className="block">
-                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Recipient name (optional)</span>
-                              <input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" placeholder="Who received it?" />
-                            </label>
-                            <label className="block">
-                              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/40">Note (optional)</span>
-                              <input value={note} onChange={(e) => setNote(e.target.value)} className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-brand-black outline-none focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" placeholder="Any delivery note" />
-                            </label>
-                          </div>
-                          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                            <button onClick={() => void submitStatus(d, "DELIVERED")} disabled={busy === `${d.id}:DELIVERED`} className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] hover:bg-[#8AD96E] disabled:opacity-50">
-                              {busy === `${d.id}:DELIVERED` ? "Completing..." : "Confirm delivered"}
-                            </button>
-                            <button onClick={() => setConfirming(null)} className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/70">Cancel</button>
-                          </div>
-                        </div>
-                      )}
+
 
                       {activeConfirm === "FAILED" && confirming?.id === d.id && (
                         <div className="rounded-2xl border border-red-200/80 bg-red-50/40 p-4">
@@ -478,6 +471,71 @@ export default function RiderDeliveriesPage() {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {confirmDelivery && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="confirm-delivery-title">
+          <button
+            type="button"
+            aria-label="Close dialog"
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+            onClick={() => { if (!confirmBusy) setConfirming(null); }}
+          />
+          <div className="relative z-10 w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-black/10 bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="confirm-delivery-title" className="text-xl font-semibold tracking-tight text-brand-black">Confirm Delivery</h2>
+                <p className="mt-2 text-sm leading-6 text-brand-black/60">
+                  Confirm that order <span className="font-semibold text-brand-black">{confirmDelivery.orderReference}</span> was handed over. Add the recipient name if available.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              <label className="block">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/45">Recipient name (optional)</span>
+                <input
+                  value={recipientName}
+                  onChange={(e) => setRecipientName(e.target.value)}
+                  disabled={confirmBusy}
+                  className="mt-1.5 w-full rounded-xl border border-black/10 bg-white px-3 py-3 text-sm text-brand-black outline-none transition focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15 disabled:opacity-60"
+                  placeholder="Who received the order?"
+                  autoFocus
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/45">Delivery note (optional)</span>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  disabled={confirmBusy}
+                  rows={4}
+                  className="mt-1.5 w-full resize-y rounded-xl border border-black/10 bg-white px-3 py-3 text-sm text-brand-black outline-none transition focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15 disabled:opacity-60"
+                  placeholder="Optional note for the team (e.g. left with receptionist)"
+                />
+              </label>
+            </div>
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => { if (!confirmBusy) setConfirming(null); }}
+                disabled={confirmBusy}
+                className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/75 hover:bg-black/[0.02] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void submitStatus(confirmDelivery, "DELIVERED")}
+                disabled={confirmBusy}
+                className="inline-flex min-h-[46px] items-center justify-center rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] shadow-[0_10px_24px_-14px_rgba(122,205,93,0.8)] hover:bg-[#8AD96E] disabled:opacity-50"
+              >
+                {confirmBusy ? "Completing delivery..." : "Confirm Delivery"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
