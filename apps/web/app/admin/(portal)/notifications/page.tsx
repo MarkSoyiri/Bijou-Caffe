@@ -140,7 +140,7 @@ export default function AdminNotificationsPage() {
       {canSeeAudit && (<>
       <div className="pt-1">
         <h2 className="text-base font-semibold text-brand-black">Delivery & audit log</h2>
-        <p className="text-sm text-brand-black/55">System delivery records for email/SMS/push/in-app channels.</p>
+        <p className="text-sm text-brand-black/55">System delivery records for email/SMS/push/in-app channels. Filter <span className="font-medium text-brand-black/70">Push</span> + <span className="font-medium text-brand-black/70">Failed/Skipped</span> to debug missing push notifications (see failure reason).</p>
       </div>
 
       <div className="grid gap-3 rounded-2xl border border-black/10 bg-white p-4 md:grid-cols-4">
@@ -155,6 +155,7 @@ export default function AdminNotificationsPage() {
         <select value={channel} onChange={(e) => { setPage(1); setChannel(e.target.value); }} className="h-10 rounded-xl border border-black/10 px-3 text-sm bg-white">
           <option value="">All channels</option>
           <option value="IN_APP">In-app</option>
+          <option value="PUSH">Push</option>
           <option value="EMAIL">Email</option>
           <option value="SMS">SMS</option>
         </select>
