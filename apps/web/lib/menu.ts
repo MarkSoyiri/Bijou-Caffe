@@ -1,5 +1,29 @@
 import { apiFetch } from "./api";
-import type { Category, MenuPayload, PaginatedProducts, Product } from "@bijou/shared";
+import type { Category, CustomizationGroup, MenuPayload, PaginatedProducts, Product } from "@bijou/shared";
+
+const HIDDEN_SIZE_OPTION_LABELS = new Set(["regular", "large", "extra large", "xl", "small", "medium"]);
+
+function shouldHideCustomizationGroup(group: CustomizationGroup): boolean {
+  const id = group.id.trim().toLowerCase();
+  const name = group.name.trim().toLowerCase();
+  const isSizeLike =
+    id === "portion" ||
+    id === "size" ||
+    id === "choose-size" ||
+    name === "portion" ||
+    name === "size" ||
+    name === "choose size";
+  if (!isSizeLike) return false;
+  const labels = group.options.map((option) => option.label.trim().toLowerCase());
+  return labels.length > 0 && labels.every((label) => HIDDEN_SIZE_OPTION_LABELS.has(label));
+}
+
+function normalizeProduct(product: Product): Product {
+  if (!product?.customizationGroups?.length) return product;
+  const customizationGroups = product.customizationGroups.filter((group) => !shouldHideCustomizationGroup(group));
+  if (customizationGroups.length === product.customizationGroups.length) return product;
+  return { ...product, customizationGroups };
+}
 
 export interface PublicEvent {
   id: string;
@@ -29,7 +53,8 @@ export interface PublicEvent {
 }
 
 export async function fetchMenu(): Promise<MenuPayload> {
-  return apiFetch<MenuPayload>("/menu");
+  const data = await apiFetch<MenuPayload>("/menu");
+  return { ...data, products: (data.products ?? []).map(normalizeProduct) };
 }
 
 export async function fetchCategories(): Promise<{ categories: Category[] }> {
@@ -43,11 +68,13 @@ export async function fetchProducts(params: Record<string, string | number | boo
     sp.set(k, String(v));
   }
   const qs = sp.toString();
-  return apiFetch<PaginatedProducts>(`/products${qs ? `?${qs}` : ""}`);
+  const data = await apiFetch<PaginatedProducts>(`/products${qs ? `?${qs}` : ""}`);
+  return { ...data, items: (data.items ?? []).map(normalizeProduct) };
 }
 
 export async function fetchProduct(slug: string): Promise<{ product: Product }> {
-  return apiFetch<{ product: Product }>(`/products/${encodeURIComponent(slug)}`);
+  const data = await apiFetch<{ product: Product }>(`/products/${encodeURIComponent(slug)}`);
+  return { ...data, product: normalizeProduct(data.product) };
 }
 
 export async function fetchPublicEvents(): Promise<{ events: PublicEvent[] }> {

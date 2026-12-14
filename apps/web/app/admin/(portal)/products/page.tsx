@@ -11,20 +11,20 @@ type AdminProduct = {
   id: string; name: string; slug: string; description?: string | null; categoryId: string;
   pricePesewas: number; availability: "AVAILABLE" | "UNAVAILABLE"; featured: boolean; popular: boolean;
   signature: boolean; signatureOrder: number; category?: { name: string } | null; images: string[];
-  isArchived?: boolean; preparationNotes?: string | null; customizationGroups?: CustomizationGroup[];
+  isArchived?: boolean; preparationNotes?: string | null; preparationMinutes?: number | null; customizationGroups?: CustomizationGroup[];
   createdAt?: string; updatedAt?: string;
 };
 
 type FormState = {
   name: string; slug: string; description: string; categoryId: string; pricePesewas: string; imageUrl: string;
   availability: "AVAILABLE" | "UNAVAILABLE"; featured: boolean; popular: boolean; signature: boolean; signatureOrder: string;
-  preparationNotes: string; customizationGroupsJson: string;
+  preparationNotes: string; preparationMinutes: string; customizationGroupsJson: string;
 };
 
 const emptyForm = (categoryId = ""): FormState => ({
   name: "", slug: "", description: "", categoryId, pricePesewas: "", imageUrl: "",
   availability: "AVAILABLE", featured: false, popular: false, signature: false, signatureOrder: "0",
-  preparationNotes: "", customizationGroupsJson: "[]",
+  preparationNotes: "", preparationMinutes: "", customizationGroupsJson: "[]",
 });
 
 function slugify(v: string) {
@@ -45,6 +45,7 @@ function productToForm(p: AdminProduct): FormState {
     signature: !!p.signature,
     signatureOrder: String(p.signatureOrder ?? 0),
     preparationNotes: p.preparationNotes || "",
+    preparationMinutes: p.preparationMinutes == null ? "" : String(p.preparationMinutes),
     customizationGroupsJson: JSON.stringify(p.customizationGroups || [], null, 2),
   };
 }
@@ -145,6 +146,7 @@ export default function AdminProductsPage() {
       signature: !!f.signature,
       signatureOrder: Number(f.signatureOrder) || 0,
       preparationNotes: f.preparationNotes.trim() || null,
+      preparationMinutes: f.preparationMinutes.trim() ? Math.max(1, Math.round(Number(f.preparationMinutes))) : null,
       customizationGroups,
     };
   }
@@ -271,7 +273,10 @@ export default function AdminProductsPage() {
             </Field>
             <Field label="Signature order"><input className={inputCls} type="number" value={form.signatureOrder} onChange={e => setCreate("signatureOrder", e.target.value)} /></Field>
           </div>
-          <Field label="Preparation notes (optional)"><input className={inputCls} value={form.preparationNotes} onChange={e => setCreate("preparationNotes", e.target.value)} /></Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Preparation notes (optional)"><input className={inputCls} value={form.preparationNotes} onChange={e => setCreate("preparationNotes", e.target.value)} /></Field>
+            <Field label="Prep time (minutes, optional)"><input className={inputCls} type="number" min={1} max={240} placeholder="Use default" value={form.preparationMinutes} onChange={e => setCreate("preparationMinutes", e.target.value)} /></Field>
+          </div>
           <Checks form={form} set={setCreate} />
           <button type="submit" disabled={creating} className={primaryBtn}>{creating ? "Creating..." : "Create product"}</button>
         </form>
@@ -370,6 +375,9 @@ export default function AdminProductsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Signature order"><input className={inputCls} type="number" value={editForm.signatureOrder} onChange={e => setEdit("signatureOrder", e.target.value)} /></Field>
                 <Field label="Preparation notes (optional)"><input className={inputCls} value={editForm.preparationNotes} onChange={e => setEdit("preparationNotes", e.target.value)} /></Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Prep time (minutes, optional)"><input className={inputCls} type="number" min={1} max={240} placeholder="Use default" value={editForm.preparationMinutes} onChange={e => setEdit("preparationMinutes", e.target.value)} /></Field>
               </div>
               <Checks form={editForm} set={setEdit} />
               <Field label="Customization groups (advanced JSON)">

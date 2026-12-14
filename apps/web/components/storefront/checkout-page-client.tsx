@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, CreditCard, Crosshair, Loader2, MapPin, MapPinned, Receipt, ShoppingBag, Store, Tag, Truck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, CreditCard, Crosshair, Loader2, MapPin, MapPinned, Receipt, ShoppingBag, Store, Tag, Truck, X } from "lucide-react";
 import { useCartStore, cartItemLineTotal } from "@/stores/cart-store";
 import { formatGhs } from "@/lib/format";
 import { apiFetch, ApiClientError } from "@/lib/api";
@@ -89,7 +89,10 @@ export function CheckoutPageClient() {
   const [locStatus, setLocStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [locError, setLocError] = useState<string | null>(null);
   const [showLocationModal, setShowLocationModal] = useState(false);
+  const [draftMapLocation, setDraftMapLocation] = useState<DeliveryMapLocation | null>(null);
   const [deliveryFeePesewas, setDeliveryFeePesewas] = useState<number | null>(null);
+  const [estimate, setEstimate] = useState<{ label: string; prepLabel: string; totalMinutesMin: number; totalMinutesMax: number; deliveryMinutesMin: number | null; deliveryMinutesMax: number | null } | null>(null);
+  const [estimateLoading, setEstimateLoading] = useState(false);
   const [locationQuery, setLocationQuery] = useState("");
   const [locationResults, setLocationResults] = useState<LocationSearchResult[]>([]);
   const [locationSearchLoading, setLocationSearchLoading] = useState(false);
@@ -100,6 +103,34 @@ export function CheckoutPageClient() {
   const promoDiscount = appliedPromo?.discountPesewas ?? 0;
   const promoDeliveryDiscount = appliedPromo?.deliveryDiscountPesewas ?? 0;
   const displayTotal = Math.max(0, total - promoDiscount);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!isAuthenticated || items.length === 0) {
+      setEstimate(null);
+      return;
+    }
+    setEstimateLoading(true);
+    apiFetch<{ estimate: any }>("/orders/checkout/estimate", {
+      method: "POST",
+      body: JSON.stringify({
+        fulfilmentType: fulfilment,
+        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+      }),
+    })
+      .then((data) => {
+        if (!cancelled) setEstimate((data as any)?.estimate ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setEstimate(null);
+      })
+      .finally(() => {
+        if (!cancelled) setEstimateLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, fulfilment, JSON.stringify(items.map((i) => [i.productId, i.quantity]))]);
 
   async function applyPromo(codeOverride?: string) {
     const code = String(codeOverride ?? promoCode).trim();
@@ -219,16 +250,43 @@ export function CheckoutPageClient() {
 
   function clearDeliveryLocation() {
     setMapLocation(null);
+    setDraftMapLocation(null);
     setLocStatus("idle");
     setLocError(null);
     setLocationResults([]);
     setLocationSearchError(null);
+    setForm((prev) => ({ ...prev, address: "", area: "" }));
+  }
+
+  function openLocationModal() {
+    setDraftMapLocation(mapLocation);
+    setLocationMode(mapLocation?.source === "GPS" ? "GPS" : mapLocation ? "MAP" : "MANUAL");
+    setLocStatus(mapLocation ? "ready" : "idle");
+    setLocError(null);
+    setLocationResults([]);
+    setLocationSearchError(null);
+    setLocationSearchTouched(false);
+    setLocationQuery(mapLocation?.label ? String(mapLocation.label).split(",").slice(0, 2).join(", ").trim() : "");
+    setShowLocationModal(true);
+  }
+
+  function confirmLocationSelection() {
+    if (!draftMapLocation) return;
+    setMapLocation(draftMapLocation);
+    // Keep backend-compatible address fields in sync with the confirmed location.
+    setForm((prev) => ({
+      ...prev,
+      address: (draftMapLocation.label || prev.address || `${draftMapLocation.lat.toFixed(5)}, ${draftMapLocation.lng.toFixed(5)}`).trim(),
+      area: prev.area,
+    }));
+    setErrors((prev) => { const n = { ...prev }; delete n.address; delete n.location; return n; });
+    setShowLocationModal(false);
   }
 
   function useCurrentLocation() {
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
       setLocStatus("error");
-      setLocError("Location services are not supported on this device/browser. You can choose a location on the map or enter your address manually.");
+      setLocError("Location services are not supported on this device/browser. You can still search or choose a location on the map.");
       return;
     }
     setLocationMode("GPS");
@@ -236,13 +294,14 @@ export function CheckoutPageClient() {
     setLocError(null);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setMapLocation({
+        setDraftMapLocation((prev) => ({
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
           accuracy: typeof pos.coords.accuracy === "number" ? pos.coords.accuracy : null,
           source: "GPS",
           capturedAt: new Date(pos.timestamp || Date.now()).toISOString(),
-        });
+          label: prev?.label ?? null,
+        }));
         setLocStatus("ready");
         setLocError(null);
       },
@@ -250,10 +309,10 @@ export function CheckoutPageClient() {
         setLocStatus("error");
         const message =
           err.code === err.PERMISSION_DENIED
-            ? "Location permission was denied. You can still place your order by choosing a location on the map or entering your address manually."
+            ? "Location permission was denied. You can still search or choose a location on the map."
             : err.code === err.TIMEOUT
-            ? "Getting your location took too long. Please try again, choose on the map, or enter your address manually."
-            : "We couldn't get your current location. Please try again, choose on the map, or enter your address manually.";
+            ? "Getting your location took too long. Please try again, search, or choose on the map."
+            : "We couldn't get your current location. Please try again, search, or choose on the map.";
         setLocError(message);
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
@@ -261,7 +320,7 @@ export function CheckoutPageClient() {
   }
 
   function onMapPick(point: { lat: number; lng: number }) {
-    setMapLocation((prev) => ({
+    setDraftMapLocation((prev) => ({
       lat: point.lat,
       lng: point.lng,
       accuracy: null,
@@ -320,7 +379,7 @@ export function CheckoutPageClient() {
 
   function selectSearchResult(result: LocationSearchResult) {
     setLocationMode("MAP");
-    setMapLocation({
+    setDraftMapLocation({
       lat: result.lat,
       lng: result.lng,
       accuracy: null,
@@ -336,7 +395,6 @@ export function CheckoutPageClient() {
     // Prefill helpful fields without overwriting meaningful user input.
     setForm((prev) => ({
       ...prev,
-      address: prev.address.trim().length >= 5 ? prev.address : (result.addressLine || result.displayName.split(",").slice(0, 3).join(", ").trim() || prev.address),
       area: prev.area.trim() ? prev.area : (result.area || prev.area),
     }));
   }
@@ -348,8 +406,9 @@ export function CheckoutPageClient() {
       if (!/^[+0-9\s()-]{7,20}$/.test(form.phone.trim())) nextErrors.phone = "Valid phone number is required";
       if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) nextErrors.email = "Valid email required";
     }
-    if (target === 2) {
-      if (fulfilment === "DELIVERY" && form.address.trim().length < 5) nextErrors.address = "Delivery address is required";
+    if (target === 2 && fulfilment === "DELIVERY") {
+      if (!mapLocation || !Number.isFinite(mapLocation.lat) || !Number.isFinite(mapLocation.lng)) nextErrors.location = "Please select and confirm your delivery location";
+      if (form.address.trim().length < 5) nextErrors.address = "Delivery location is required";
     }
     if (target === 3) {
       if (!paymentMethod) nextErrors.paymentMethod = "Please select a payment method";
@@ -541,48 +600,37 @@ export function CheckoutPageClient() {
 
                 {fulfilment === "DELIVERY" && (
                   <div className="mt-5 space-y-5">
-                    <div className="grid gap-4 md:grid-cols-2">
-                      <div className="md:col-span-2">
-                        <Input label="Delivery address" name="address" value={form.address} onChange={(event) => set("address", event.target.value)} error={errors.address} required autoComplete="street-address" />
-                      </div>
-                      <Input label="Region / City" name="region" value="Kumasi" readOnly className="bg-cream/60 text-espresso/70 cursor-not-allowed" />
-                      <Input label="Area / Neighbourhood" name="area" value={form.area} onChange={(event) => set("area", event.target.value)} />
-                    </div>
-
-                    <div className="rounded-[1.25rem] border border-line/80 bg-cream/20 p-4 sm:p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/50">Delivery location</p>
-                          <p className="mt-2 text-[13px] leading-6 text-espresso/65">Share your exact location to help our rider find you easily.</p>
-                        </div>
-                        {mapLocation ? (
-                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#eef7e8] px-3 py-1.5 text-[11px] font-semibold text-[#3f6a33] ring-1 ring-[#7ACD5D]/20">
-                            <Check size={12} strokeWidth={2.5} /> Added
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {mapLocation ? (
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dce8d6] bg-white/80 px-4 py-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-ink">Delivery location added</p>
-                            <p className="mt-1 text-[12px] text-espresso/55">
-                              {mapLocation.label ? mapLocation.label : `${mapLocation.lat.toFixed(5)}, ${mapLocation.lng.toFixed(5)}`}
-                            </p>
-                            {mapLocation.label ? <p className="mt-0.5 text-[11px] text-espresso/45">{mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}</p> : null}
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <button type="button" onClick={() => setShowLocationModal(true)} className="inline-flex min-h-[40px] items-center rounded-full border border-line bg-white px-4 py-2 text-[12px] font-semibold text-ink hover:bg-cream">Change location</button>
-                            <button type="button" onClick={clearDeliveryLocation} className="inline-flex min-h-[40px] items-center rounded-full px-3 py-2 text-[12px] font-semibold text-espresso/60 hover:bg-cream hover:text-ink">Remove</button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-4">
-                          <button type="button" onClick={() => { setLocError(null); setShowLocationModal(true); }} className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep">
-                            <MapPin size={16} /> Choose Delivery Location
-                          </button>
-                          <p className="mt-3 text-[12px] leading-5 text-espresso/50">Optional. Your written address will still be used.</p>
-                        </div>
+                    <div>
+                      <label className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.18em] text-espresso/70">Delivery location <span className="text-red-500">*</span></label>
+                      <button
+                        type="button"
+                        onClick={openLocationModal}
+                        className={`group flex w-full items-start gap-3 rounded-[1.25rem] border px-4 py-4 text-left transition sm:px-5 ${errors.location || errors.address ? "border-red-300 bg-red-50/30" : mapLocation ? "border-[#dce8d6] bg-[#f8fbf6] hover:border-forest/25" : "border-line bg-cream/20 hover:border-forest/25 hover:bg-white"}`}
+                      >
+                        <span className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${mapLocation ? "bg-forest text-cream-light" : "bg-white text-forest border border-line"}`}>
+                          <MapPin size={18} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          {mapLocation ? (
+                            <>
+                              <span className="block text-sm font-semibold text-ink">{mapLocation.label ? mapLocation.label.split(",").slice(0, 2).join(", ").trim() : "Selected location"}</span>
+                              <span className="mt-1 block truncate text-[12px] leading-5 text-espresso/60">{mapLocation.label || `${mapLocation.lat.toFixed(5)}, ${mapLocation.lng.toFixed(5)}`}</span>
+                              <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-espresso/45">
+                                <Check size={12} className="text-[#5b8a42]" /> Pin confirmed{typeof mapLocation.accuracy === "number" ? ` Â· ~${Math.round(mapLocation.accuracy)}m accuracy` : ""}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="block text-sm font-semibold text-ink">Select your delivery location</span>
+                              <span className="mt-1 block text-[12px] leading-5 text-espresso/55">Search a place, use GPS, or drop a pin on the map.</span>
+                            </>
+                          )}
+                        </span>
+                        <span className="shrink-0 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-ink group-hover:bg-cream">{mapLocation ? "Change" : "Select"}</span>
+                      </button>
+                      {(errors.location || errors.address) && <p className="mt-2 text-[12px] text-red-600">{errors.location || errors.address}</p>}
+                      {mapLocation && (
+                        <button type="button" onClick={clearDeliveryLocation} className="mt-2 text-[12px] font-medium text-espresso/50 underline underline-offset-2 hover:text-ink">Remove location</button>
                       )}
                     </div>
                   </div>
@@ -783,6 +831,20 @@ export function CheckoutPageClient() {
                   </div>
                 )}
 
+                {(estimate || estimateLoading) && (
+                  <div className="mt-5 inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#f7faf4] px-3.5 py-2.5 text-[12px] text-espresso/70 ring-1 ring-[#dcebd2]">
+                    <Clock3 size={14} className="text-forest" />
+                    {estimateLoading && !estimate ? (
+                      <span>Calculating estimate...</span>
+                    ) : estimate ? (
+                      <span>
+                        {fulfilment === "DELIVERY" ? "Estimated delivery: " : "Estimated ready: "}
+                        <span className="font-semibold text-ink">{fulfilment === "DELIVERY" ? estimate.label : estimate.prepLabel}</span>
+                      </span>
+                    ) : null}
+                  </div>
+                )}
+
                 {submitError && (
                   <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
                     {submitError}
@@ -941,7 +1003,7 @@ export function CheckoutPageClient() {
                   <p className="mt-3 text-sm font-semibold text-ink">Use My Current Location</p>
                   <p className="mt-1 text-[12px] leading-5 text-espresso/55">Use your device GPS to detect where you are now.</p>
                 </button>
-                <button type="button" onClick={() => { setLocationMode("MAP"); setLocError(null); if (!mapLocation) setLocStatus("idle"); }} className={`rounded-2xl border p-4 text-left transition ${locationMode === "MAP" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/25"}`}>
+                <button type="button" onClick={() => { setLocationMode("MAP"); setLocError(null); if (!draftMapLocation) setLocStatus("idle"); }} className={`rounded-2xl border p-4 text-left transition ${locationMode === "MAP" ? "border-forest bg-leaf-pale/60" : "border-line bg-white hover:border-forest/25"}`}>
                   <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${locationMode === "MAP" ? "bg-forest text-cream-light" : "bg-cream text-forest"}`}><MapPinned size={18} /></span>
                   <p className="mt-3 text-sm font-semibold text-ink">Choose on Map</p>
                   <p className="mt-1 text-[12px] leading-5 text-espresso/55">Drop or drag a pin to your exact delivery spot.</p>
@@ -964,17 +1026,17 @@ export function CheckoutPageClient() {
                 </div>
               )}
 
-              {mapLocation && (
+              {draftMapLocation && (
                 <div className="rounded-2xl border border-[#dce8d6] bg-[#f6faf4] px-4 py-3">
                   <div className="flex items-start gap-2">
                     <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#7ACD5D]/20 text-[#4f7a3a]"><Check size={12} strokeWidth={2.5} /></span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#3f6a33]">Location selected</p>
-                      {mapLocation.label ? <p className="mt-1 text-[12px] leading-5 text-espresso/75">{mapLocation.label}</p> : null}
+                      {draftMapLocation.label ? <p className="mt-1 text-[12px] leading-5 text-espresso/75">{draftMapLocation.label}</p> : null}
                       <p className="mt-1 text-[11px] text-espresso/55">
-                        {mapLocation.lat.toFixed(5)}, {mapLocation.lng.toFixed(5)}
-                        {typeof mapLocation.accuracy === "number" ? ` \u00b7 Accuracy ~${Math.round(mapLocation.accuracy)}m` : ""}
-                        {mapLocation.source === "MAP" ? " \u00b7 Pinned on map" : " \u00b7 From your device"}
+                        {draftMapLocation.lat.toFixed(5)}, {draftMapLocation.lng.toFixed(5)}
+                        {typeof draftMapLocation.accuracy === "number" ? ` \u00b7 Accuracy ~${Math.round(draftMapLocation.accuracy)}m` : ""}
+                        {draftMapLocation.source === "MAP" ? " \u00b7 Pinned on map" : " \u00b7 From your device"}
                       </p>
                       <p className="mt-1 text-[11px] text-espresso/45">Drag the pin or tap the map to fine-tune the exact spot before confirming.</p>
                     </div>
@@ -982,39 +1044,39 @@ export function CheckoutPageClient() {
                 </div>
               )}
 
-              {(locationMode === "MAP" || (mapLocation && locationMode !== "MANUAL")) && (
+              {(locationMode === "MAP" || (draftMapLocation && locationMode !== "MANUAL")) && (
                 <div>
                   <DeliveryLocationMap
-                    value={mapLocation ? { lat: mapLocation.lat, lng: mapLocation.lng } : null}
-                    interactive={locationMode === "MAP"}
+                    value={draftMapLocation ? { lat: draftMapLocation.lat, lng: draftMapLocation.lng } : null}
+                    interactive={locationMode === "MAP" || locationMode === "GPS"}
                     onChange={onMapPick}
                     heightClassName="h-56 sm:h-72"
                   />
-                  {locationMode === "MAP" && !mapLocation && (
+                  {locationMode === "MAP" && !draftMapLocation && (
                     <p className="mt-2 text-[12px] text-espresso/55">Tap the map to place a pin, then confirm your location.</p>
                   )}
-                  {locationMode === "MAP" && mapLocation && (
+                  {locationMode === "MAP" && draftMapLocation && (
                     <p className="mt-2 text-[12px] text-espresso/55">Pin placed. Drag it or tap another spot to adjust.</p>
                   )}
-                  {locationMode === "GPS" && mapLocation && (
-                    <p className="mt-2 text-[12px] text-espresso/55">Detected location shown on the map. You can switch to “Choose on Map” to adjust it.</p>
+                  {locationMode === "GPS" && draftMapLocation && (
+                    <p className="mt-2 text-[12px] text-espresso/55">Detected location shown on the map. You can switch to "Choose on Map" to adjust it.</p>
                   )}
                 </div>
               )}
 
-              {locationMode === "MANUAL" && !mapLocation && (
-                <p className="text-[12px] leading-6 text-espresso/55">No GPS pin selected yet. Choose an option above, or close this and continue with your written address.</p>
+              {locationMode === "MANUAL" && !draftMapLocation && (
+                <p className="text-[12px] leading-6 text-espresso/55">No location selected yet. Search, use GPS, or choose on the map.</p>
               )}
             </div>
 
             <div className="border-t border-line/70 bg-paper px-5 py-4 sm:px-6">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <button type="button" onClick={() => { clearDeliveryLocation(); setLocationMode("MANUAL"); }} className="text-left text-[12px] font-semibold text-espresso/55 underline underline-offset-2 hover:text-ink">
+                <button type="button" onClick={() => { setDraftMapLocation(null); setLocStatus("idle"); setLocError(null); }} className="text-left text-[12px] font-semibold text-espresso/55 underline underline-offset-2 hover:text-ink">
                   Remove selected location
                 </button>
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setShowLocationModal(false)} className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold text-ink hover:bg-cream">Cancel</button>
-                  <button type="button" onClick={() => setShowLocationModal(false)} disabled={!mapLocation} className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light hover:bg-forest-deep disabled:cursor-not-allowed disabled:opacity-45">Confirm location</button>
+                  <button type="button" onClick={confirmLocationSelection} disabled={!draftMapLocation || !Number.isFinite(draftMapLocation.lat) || !Number.isFinite(draftMapLocation.lng)} className="inline-flex min-h-[44px] items-center justify-center rounded-full bg-forest px-5 py-2.5 text-sm font-semibold text-cream-light hover:bg-forest-deep disabled:cursor-not-allowed disabled:opacity-45">Confirm location</button>
                 </div>
               </div>
             </div>

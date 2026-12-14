@@ -40,6 +40,7 @@ export const productSchema = z.object({
   signatureOrder: z.number().int().default(0),
   customizationGroups: z.array(customizationGroupSchema).default([]),
   preparationNotes: z.string().trim().max(500).nullable().optional(),
+  preparationMinutes: z.number().int().min(1).max(240).nullable().optional(),
 });
 
 export const productQuerySchema = z.object({

@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { connectSocket, getSocket } from "@/lib/socket";
 import Link from "next/link";
 import { ArrowLeft, Bike, CheckCircle2, ChefHat, ChevronDown, Clock3, MapPin, Package, Phone, RefreshCw, ShoppingBag, Truck, XCircle } from "lucide-react";
 import { apiFetch, ApiClientError } from "@/lib/api";
@@ -193,6 +194,21 @@ export function TrackingPageClient({ reference }: { reference: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reference, phoneNeeded]);
 
+  useEffect(() => {
+    const socket = connectSocket();
+    const onEstimate = (payload: any) => {
+      if (!payload || payload.reference !== reference) return;
+      if (payload.estimate) {
+        setTracking((prev) => (prev ? ({ ...prev, estimate: payload.estimate } as any) : prev));
+        setLastUpdated(new Date());
+      }
+    };
+    socket.on("order:estimate_updated", onEstimate);
+    return () => {
+      socket.off("order:estimate_updated", onEstimate);
+    };
+  }, [reference]);
+
   const isPickup = tracking?.fulfilmentType === "PICKUP";
   const stages = useMemo(() => stagesFor(isPickup), [isPickup]);
   const currentIndex = tracking ? stageIndex(tracking.orderStatus, isPickup) : 0;
@@ -293,10 +309,21 @@ export function TrackingPageClient({ reference }: { reference: string }) {
           </span>
         </div>
 
-        {eta && !exceptional && (
-          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-cream px-3 py-2 text-[12px] text-espresso/70">
+        {(eta || tracking.estimate) && !exceptional && tracking.orderStatus !== "PENDING_PAYMENT" && (
+          <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-2xl bg-[#f7faf4] px-3.5 py-2.5 text-[12px] text-espresso/70 ring-1 ring-[#dcebd2]">
             <Clock3 size={14} className="text-forest" />
-            <span>Estimated arrival: <span className="font-semibold text-ink">{eta}</span></span>
+            <span>
+              {isPickup ? "Estimated ready: " : "Estimated arrival: "}
+              <span className="font-semibold text-ink">
+                {tracking.estimate ? (isPickup ? tracking.estimate.prepLabel : tracking.estimate.label) : eta}
+              </span>
+            </span>
+            {!isPickup && (tracking.estimate as any)?.isLiveRoute && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#4f6f40] ring-1 ring-[#dcebd2]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#7ACD5D]" />
+                Live
+              </span>
+            )}
           </div>
         )}
         {lastUpdated && (

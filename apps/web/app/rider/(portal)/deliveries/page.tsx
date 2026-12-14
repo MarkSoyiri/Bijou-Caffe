@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Bell, BellOff, CheckCircle2, ChevronDown, ExternalLink, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
+import { Bell, BellOff, CheckCircle2, ChevronDown, MapPin, Navigation, Package, Phone, RefreshCw, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { formatGhs } from "@/lib/format";
 import { useToast } from "@/components/ui/toast";
@@ -271,45 +271,11 @@ export default function RiderDeliveriesPage() {
                       </div>
                       <p className="mt-2 font-display text-[2rem] leading-none tracking-[0.01em] text-brand-black">{formatGhs(order?.totalPesewas || 0)}</p>
                     </div>
-                    {d.status === "ASSIGNED" && (
-                      <span className="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-800 ring-1 ring-amber-200/80">
-                        Action needed
-                      </span>
-                    )}
                   </div>
 
                   <div className="mt-4">
                     <DeliveryProgress status={d.status} />
                   </div>
-
-                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Customer</p>
-                      <p className="mt-1.5 text-sm font-semibold text-brand-black">{customer?.fullName || "Customer"}</p>
-                      {customer?.phone ? (
-                        <a href={`tel:${customer.phone}`} className="mt-1.5 inline-flex min-h-[36px] items-center gap-2 text-sm font-medium text-[#4D8A39] hover:underline">
-                          <Phone size={14} />
-                          {customer.phone}
-                        </a>
-                      ) : (
-                        <p className="mt-1.5 text-sm text-brand-black/40">No phone number</p>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Drop-off</p>
-                      <p className="mt-1.5 flex items-start gap-2 text-sm leading-6 text-brand-black/75">
-                        <MapPin size={15} className="mt-0.5 shrink-0 text-brand-black/35" />
-                        <span className="break-words">{address}</span>
-                      </p>
-                    </div>
-                  </div>
-
-                  {instructions ? (
-                    <div className="mt-4 rounded-2xl border border-[#E7EFE2] bg-[#F7FAF5] px-3.5 py-3">
-                      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#5F7A54]">Delivery instructions</p>
-                      <p className="mt-1.5 text-sm leading-6 text-brand-black/75">{instructions}</p>
-                    </div>
-                  ) : null}
 
                   {(() => {
                     const loc = order?.delivery?.mapLocation;
@@ -320,37 +286,44 @@ export default function RiderDeliveriesPage() {
                       <div className="mt-4 rounded-2xl border border-black/[0.07] bg-[#FAFAF8] p-3.5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-brand-black/35">Customer location</p>
-                              {hasCoords && <span className="inline-flex items-center gap-1 rounded-full bg-[#EEF8E8] px-2 py-0.5 text-[10px] font-semibold text-[#3F7A2D] ring-1 ring-[#7ACD5D]/20">GPS shared</span>}
-                            </div>
-                            <p className="mt-1.5 text-[12px] leading-5 text-brand-black/55">
-                              {hasCoords ? (loc?.label || "Exact destination pinned by the customer.") : "No GPS pin for this order. Use the written address."}
+                            <p className="text-sm font-semibold text-brand-black">{customer?.fullName || "Customer"}</p>
+                            {customer?.phone ? (
+                              <a href={`tel:${customer.phone}`} className="mt-1 inline-flex min-h-[32px] items-center gap-2 text-sm font-medium text-[#4D8A39] hover:underline">
+                                <Phone size={14} />
+                                {customer.phone}
+                              </a>
+                            ) : (
+                              <p className="mt-1 text-sm text-brand-black/40">No phone number</p>
+                            )}
+                            <p className="mt-2 flex items-start gap-2 text-sm leading-6 text-brand-black/75">
+                              <MapPin size={15} className="mt-0.5 shrink-0 text-brand-black/35" />
+                              <span className="break-words">{address}</span>
                             </p>
+                            {hasCoords && <p className="mt-1 text-[11px] text-[#4D8A39]">GPS location shared</p>}
                           </div>
                           {mapsUrl && (
                             <a href={mapsUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-[#7ACD5D] px-4 py-2 text-[12px] font-semibold text-[#0A1408] hover:bg-[#8AD96E]">
                               <Navigation size={14} />
                               Navigate
-                              <ExternalLink size={13} className="opacity-70" />
                             </a>
                           )}
                         </div>
+
+                        {instructions ? (
+                          <p className="mt-3 rounded-xl bg-white px-3 py-2 text-[12px] leading-5 text-brand-black/65 ring-1 ring-black/[0.05]">
+                            <span className="font-medium text-brand-black/75">Note:</span> {instructions}
+                          </p>
+                        ) : null}
 
                         {hasCoords && (
                           <div className="mt-3">
                             <button type="button" onClick={() => setExpanded((m) => ({ ...m, [`map:${d.id}`]: !m[`map:${d.id}`] }))} className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#4D8A39] hover:text-[#3E722D]">
                               <ChevronDown size={14} className={`transition-transform ${showMap ? "rotate-180" : ""}`} />
-                              {showMap ? "Hide map preview" : "View map preview"}
+                              {showMap ? "Hide map" : "Show map"}
                             </button>
                             {showMap && (
-                              <div className="mt-3 space-y-2">
+                              <div className="mt-3">
                                 <DeliveryLocationMap value={{ lat: loc!.lat, lng: loc!.lng }} interactive={false} heightClassName="h-44" />
-                                <p className="text-[11px] text-brand-black/45">
-                                  Pinned location: {loc!.lat.toFixed(5)}, {loc!.lng.toFixed(5)}
-                                  {typeof loc!.accuracy === "number" ? ` · ~${Math.round(loc!.accuracy)}m accuracy` : ""}
-                                  {loc!.label ? ` · ${loc!.label}` : ""}
-                                </p>
                               </div>
                             )}
                           </div>
@@ -389,32 +362,28 @@ export default function RiderDeliveriesPage() {
 
                 <div className="border-t border-black/[0.06] bg-[#FCFCFA] px-4 py-4 sm:px-5">
                   {d.status === "ASSIGNED" && (
-                    <div className="space-y-3">
-                      <p className="text-[12px] text-brand-black/55">New assignment. Accept it to start this delivery.</p>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <button
-                          onClick={() => void accept(d.id)}
-                          disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
-                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] transition hover:bg-[#8AD96E] disabled:opacity-50"
-                        >
-                          <CheckCircle2 size={16} />
-                          {busy === `${d.id}:accept` ? "Accepting..." : "Accept delivery"}
-                        </button>
-                        <button
-                          onClick={() => void reject(d.id)}
-                          disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
-                          className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/75 transition hover:bg-black/[0.02] disabled:opacity-50"
-                        >
-                          <XCircle size={16} />
-                          {busy === `${d.id}:reject` ? "Rejecting..." : "Reject"}
-                        </button>
-                      </div>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <button
+                        onClick={() => void accept(d.id)}
+                        disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
+                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#7ACD5D] px-5 py-2.5 text-sm font-semibold text-[#0A1408] transition hover:bg-[#8AD96E] disabled:opacity-50"
+                      >
+                        <CheckCircle2 size={16} />
+                        {busy === `${d.id}:accept` ? "Accepting..." : "Accept delivery"}
+                      </button>
+                      <button
+                        onClick={() => void reject(d.id)}
+                        disabled={busy === `${d.id}:accept` || busy === `${d.id}:reject`}
+                        className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-black/10 bg-white px-5 py-2.5 text-sm font-semibold text-brand-black/75 transition hover:bg-black/[0.02] disabled:opacity-50"
+                      >
+                        <XCircle size={16} />
+                        {busy === `${d.id}:reject` ? "Rejecting..." : "Reject"}
+                      </button>
                     </div>
                   )}
 
                   {d.status !== "ASSIGNED" && nextActions.length > 0 && (
                     <div className="space-y-3">
-                      <p className="text-[12px] font-medium text-brand-black/55">Next step</p>
                       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                         {nextActions.map((a) => (
                           <button

@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = "bijou-caffe-v9";
+﻿const CACHE_NAME = "bijou-caffe-v10";
 const PRECACHE_URLS = ["/", "/pwa-splash.jpg", "/icons/icon-192x192.png", "/icons/icon-512x512.png"];
 
 self.addEventListener("install", (event) => {
@@ -45,7 +45,8 @@ self.addEventListener("push", (event) => {
       // Avoid duplicate visible notification when the app is already focused (socket/in-app handles it).
       const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const hasFocused = clients.some((c) => c.visibilityState === "visible" && c.focused);
-      if (hasFocused) {
+      const isTestPush = payload?.type === "TEST_PUSH" || (typeof tag === "string" && tag.startsWith("bijou-test-"));
+      if (hasFocused && !isTestPush) {
         clients.forEach((c) => { try { c.postMessage({ type: "PUSH_RECEIVED", payload: { title, body, url, tag } }); } catch {} });
         return;
       }

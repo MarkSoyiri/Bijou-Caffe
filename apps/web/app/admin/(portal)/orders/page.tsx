@@ -246,8 +246,8 @@ export default function AdminOrdersPage() {
 
       <div className="mt-6 rounded-2xl border border-black/10 bg-white overflow-x-auto">
         {loading ? <p className="p-5 text-sm text-brand-black/75">Loading orders...</p> : orders.length === 0 ? <p className="p-5 text-sm text-brand-black/75">No orders found.</p> : (
-          <table className="w-full text-sm min-w-[1080px]">
-            <thead><tr className="text-left text-brand-black/80 border-b border-black/10"><th className="p-4">Reference</th><th className="p-4">Customer</th><th className="p-4">Fulfilment</th><th className="p-4">Total</th><th className="p-4">Payment</th><th className="p-4">Status</th><th className="p-4">Rider</th></tr></thead>
+          <table className="w-full text-sm min-w-[1180px]">
+            <thead><tr className="text-left text-brand-black/80 border-b border-black/10"><th className="p-4">Reference</th><th className="p-4">Customer</th><th className="p-4">Fulfilment</th><th className="p-4">Total</th><th className="p-4">Payment</th><th className="p-4">Status</th><th className="p-4">Est. time</th><th className="p-4">Rider</th></tr></thead>
             <tbody>{orders.map((o:any) => (
               <tr key={o.id} className="border-b border-black/5 cursor-pointer hover:bg-black/[0.02]" onClick={() => setSelectedRef(o.reference)}>
                 <td className="p-4"><div className="font-medium text-brand-black">{o.reference}</div><div className="text-xs text-brand-black/80">{fmtDate(o.createdAt)}</div></td>
@@ -256,6 +256,9 @@ export default function AdminOrdersPage() {
                 <td className="p-4 font-medium">{money(o.totalPesewas)}</td>
                 <td className="p-4"><Badge tone={statusTone(o.payment?.status)}>{o.payment?.status}</Badge></td>
                 <td className="p-4"><Badge tone={statusTone(o.orderStatus)}>{statusLabel(o.orderStatus)}</Badge></td>
+                <td className="p-4 text-xs text-brand-black/80">
+                  {o.estimate ? (o.fulfilmentType === "DELIVERY" ? o.estimate.label : o.estimate.prepLabel) : "-"}
+                </td>
                 <td className="p-4 text-xs text-brand-black/80">{o.deliveryInfo?.riderName || "�"}</td>
               </tr>
             ))}</tbody>
@@ -288,6 +291,21 @@ export default function AdminOrdersPage() {
                     <div><span className="text-brand-black/80">Payment status</span><div><Badge tone={statusTone(detail.payment?.status)}>{detail.payment?.status}</Badge></div></div>
                     <div><span className="text-brand-black/80">Fulfilment</span><div>{detail.fulfilmentType}</div></div>
                   </div>
+                  {detail.estimate && (
+                    <div className="mt-4 rounded-xl border border-black/10 bg-[#FAFAF8] px-4 py-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-brand-black/45">Estimated time</p>
+                      <p className="mt-1 text-sm font-semibold text-brand-black">
+                        {detail.fulfilmentType === "DELIVERY" ? `Estimated delivery: ${detail.estimate.label}` : `Estimated ready: ${detail.estimate.prepLabel}`}
+                      </p>
+                      <p className="mt-1 text-[11px] text-brand-black/55">
+                        Prep {detail.estimate.prepLabel}
+                        {detail.fulfilmentType === "DELIVERY" && detail.estimate.deliveryMinutesMin != null
+                          ? ` · Delivery ${detail.estimate.deliveryMinutesMin}–${detail.estimate.deliveryMinutesMax} min`
+                          : ""}
+                        {detail.estimate.calculatedAt ? ` · Updated ${fmtDate(detail.estimate.calculatedAt)}` : ""}
+                      </p>
+                    </div>
+                  )}
                 </section>
 
                 <section className="rounded-2xl border border-black/10 bg-white p-5">

@@ -164,6 +164,12 @@ export function CheckoutVerifyClient() {
               <div><p className="text-espresso/50">Payment reference</p><p className="font-semibold text-ink">{order.payment.reference}</p></div>
               <div><p className="text-espresso/50">Payment status</p><p className="font-semibold text-ink">{order.payment.status === "SUCCESS" ? "Confirmed" : order.payment.status === "PENDING" ? "Awaiting Payment" : order.payment.status === "FAILED" || order.payment.status === "ABANDONED" ? "Not completed" : order.payment.status}</p></div>
               <div><p className="text-espresso/50">Amount due</p><p className="font-semibold text-ink">{formatGhs(order.totalPesewas)}</p></div>
+              {(order as any).estimate && (
+                <div className="sm:col-span-2 rounded-xl border border-[#dcebd2] bg-[#f7faf4] px-3 py-2.5">
+                  <p className="text-espresso/50">{order.fulfilmentType === "DELIVERY" ? "Estimated delivery" : "Estimated ready"}</p>
+                  <p className="font-semibold text-ink">{order.fulfilmentType === "DELIVERY" ? (order as any).estimate.label : (order as any).estimate.prepLabel}</p>
+                </div>
+              )}
             </div>
 
             <div className="mt-4 border-t border-line pt-4">

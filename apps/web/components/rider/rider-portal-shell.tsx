@@ -87,10 +87,10 @@ export function RiderPortalShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[#F7F7F5] text-brand-black">
       <header className="sticky top-0 z-40 border-b border-white/10 bg-[#080808] text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Link href="/rider/dashboard" className="shrink-0" aria-label="Bijou Rider dashboard">
-              <Image src="/assets/bjlogowhite.png" alt="Bijou" width={96} height={38} className="h-8 w-auto object-contain" priority />
+              <Image src="/media/bjlogowhite.png" alt="Bijou" width={180} height={72} className="h-12 w-auto object-contain sm:h-14" priority />
             </Link>
             <div className="hidden h-7 w-px bg-white/10 sm:block" />
             <div className="min-w-0">

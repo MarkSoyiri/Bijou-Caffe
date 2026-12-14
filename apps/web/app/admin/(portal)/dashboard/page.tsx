@@ -20,6 +20,18 @@ type DashboardData = {
   dailyOrders: { date: string; count: number }[];
 };
 
+type KitchenWorkload = {
+  waitingCount: number;
+  preparingCount: number;
+  readyCount: number;
+  activeCount: number;
+  kitchenCapacity: number;
+  status: "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH";
+  estimatedPrepMinutesMin: number;
+  estimatedPrepMinutesMax: number;
+  estimatedPrepLabel: string;
+};
+
 function formatDayLabel(dateStr: string) {
   const d = new Date(dateStr + "T00:00:00");
   if (Number.isNaN(d.getTime())) return dateStr;
@@ -36,14 +48,16 @@ export default function AdminDashboardPage() {
   const { push } = useToast();
   const [data, setData] = useState<DashboardData | null>(null);
   const [finance, setFinance] = useState<any>(null);
+  const [workload, setWorkload] = useState<KitchenWorkload | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
       apiFetch<DashboardData>("/admin/dashboard"),
       apiFetch<any>("/admin/finance/overview?range=today").catch(() => null),
+      apiFetch<{ workload: KitchenWorkload }>("/admin/kitchen/workload").catch(() => null),
     ])
-      .then(([d, f]) => { setData(d); setFinance(f); })
+      .then(([d, f, w]) => { setData(d); setFinance(f); setWorkload((w as any)?.workload ?? null); })
       .catch((e: any) => push(e?.message || "Failed to load dashboard", "error"))
       .finally(() => setLoading(false));
   }, [push]);
@@ -90,6 +104,27 @@ export default function AdminDashboardPage() {
         <StatCard label="Cancelled orders" value={s.cancelledOrders} hint="Cancelled or failed" icon={<AlertCircle size={18} />} />
         <StatCard label="Needs attention" value={s.activeOrders + s.pendingPayments} hint="Active orders + pending payments" icon={<Clock3 size={18} />} />
       </div>
+
+      {workload && (
+        <Panel title="Kitchen workload" description="Live preparation workload used for automatic order time estimates.">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={workload.status === "VERY_HIGH" ? "red" : workload.status === "HIGH" ? "amber" : workload.status === "MODERATE" ? "neutral" : "green"}>
+                {workload.status === "VERY_HIGH" ? "Very high" : workload.status === "HIGH" ? "High" : workload.status === "MODERATE" ? "Moderate" : "Low"} workload
+              </Badge>
+              <span className="text-[13px] text-brand-black/65">
+                Current prep estimate: <span className="font-semibold text-brand-black">{workload.estimatedPrepLabel}</span>
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-brand-black/60">
+              <span><span className="font-semibold text-brand-black">{workload.waitingCount}</span> waiting</span>
+              <span><span className="font-semibold text-brand-black">{workload.preparingCount}</span> preparing</span>
+              <span><span className="font-semibold text-brand-black">{workload.readyCount}</span> ready</span>
+              <span><span className="font-semibold text-brand-black">{workload.activeCount}</span> active load</span>
+            </div>
+          </div>
+        </Panel>
+      )}
 
       {finance?.overview && (
         <Panel title="Financial snapshot" description="Today's finance summary from real payment and refund records." actions={<Link href="/admin/finance" className="text-[13px] font-semibold text-[#4D8A39] hover:text-[#3E722D]">Open finance</Link>}>

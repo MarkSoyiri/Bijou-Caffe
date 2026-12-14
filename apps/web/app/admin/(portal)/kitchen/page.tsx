@@ -13,6 +13,27 @@ type OrderItem = {
   selections?: { groupName: string; optionLabel: string }[];
   specialInstructions?: string | null;
 };
+type OrderEstimate = {
+  prepMinutesMin: number;
+  prepMinutesMax: number;
+  totalMinutesMin: number;
+  totalMinutesMax: number;
+  label: string;
+  prepLabel: string;
+};
+
+type KitchenWorkload = {
+  waitingCount: number;
+  preparingCount: number;
+  readyCount: number;
+  activeCount: number;
+  kitchenCapacity: number;
+  status: "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH";
+  estimatedPrepMinutesMin: number;
+  estimatedPrepMinutesMax: number;
+  estimatedPrepLabel: string;
+};
+
 type KitchenOrder = {
   id: string;
   reference: string;
@@ -23,6 +44,7 @@ type KitchenOrder = {
   items: OrderItem[];
   statusHistory?: { status: string; createdAt: string }[];
   totalPesewas?: number;
+  estimate?: OrderEstimate | null;
 };
 
 const COLUMNS = [
@@ -57,6 +79,7 @@ export default function KitchenPage() {
   const searchParams = useSearchParams();
   const highlightRef = (searchParams.get("ref") || "").trim().toUpperCase();
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [workload, setWorkload] = useState<KitchenWorkload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -86,9 +109,10 @@ export default function KitchenPage() {
   const load = useCallback(async (manual = false) => {
     if (manual) setRefreshing(true);
     try {
-      const data = await apiFetch<{ orders: KitchenOrder[] }>("/admin/kitchen/orders");
+      const data = await apiFetch<{ orders: KitchenOrder[]; workload?: KitchenWorkload | null }>("/admin/kitchen/orders");
       if (!mountedRef.current) return;
       const next = data.orders ?? [];
+      setWorkload(data.workload ?? null);
       const nextIds = new Set(next.map((o) => o.id));
 
       // Detect genuinely new orders (not first load). Visual flash only here;
@@ -239,6 +263,35 @@ export default function KitchenPage() {
           <SummaryStat label="Active orders" value={counts.total} tone="dark" icon={<ChefHat size={15} />} />
         </div>
 
+        {workload && (
+          <div className="mt-3 rounded-2xl border border-black/10 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-brand-black/45">Kitchen workload</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    workload.status === "VERY_HIGH" ? "bg-red-50 text-red-700 ring-1 ring-red-200" :
+                    workload.status === "HIGH" ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200" :
+                    workload.status === "MODERATE" ? "bg-[#F5F8EF] text-[#5A6B2F] ring-1 ring-[#DCE6C8]" :
+                    "bg-[#F2FAEE] text-[#3F6A33] ring-1 ring-[#D5E8C8]"
+                  }`}>
+                    {workload.status === "VERY_HIGH" ? "Very high" : workload.status === "HIGH" ? "High" : workload.status === "MODERATE" ? "Moderate" : "Low"}
+                  </span>
+                  <span className="text-[12px] text-brand-black/65">
+                    Est. prep for next order: <span className="font-semibold text-brand-black">{workload.estimatedPrepLabel}</span>
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-brand-black/60">
+                <span><span className="font-semibold text-brand-black">{workload.waitingCount}</span> waiting</span>
+                <span><span className="font-semibold text-brand-black">{workload.preparingCount}</span> preparing</span>
+                <span><span className="font-semibold text-brand-black">{workload.readyCount}</span> ready</span>
+                <span><span className="font-semibold text-brand-black">{workload.activeCount}</span> active load</span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {loading ? (
           <div className="mt-6 grid gap-4 xl:grid-cols-3">
             {[0,1,2].map((i) => (
@@ -321,6 +374,11 @@ export default function KitchenPage() {
                                   </span>
                                 </div>
                                 <p className="mt-1 truncate text-[12px] text-brand-black/60">{o.customer?.fullName || "Customer"}</p>
+                                {o.estimate ? (
+                                  <p className="mt-1 text-[11px] text-brand-black/55">
+                                    Est. prep: <span className="font-semibold text-brand-black/75">{o.estimate.prepLabel}</span>
+                                  </p>
+                                ) : null}
                               </div>
 
                               <div className={`shrink-0 rounded-lg px-2.5 py-1.5 text-right ${

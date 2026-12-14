@@ -124,3 +124,31 @@ export async function disablePushNotifications() {
   }
   return { ok: true as const };
 }
+
+export async function sendLocalTestNotification() {
+  if (!isPushSupported()) throw new Error("System notifications are not supported on this browser/device.");
+  if (typeof Notification === "undefined" || Notification.permission !== "granted") {
+    throw new Error("Enable notifications first, then try the test again.");
+  }
+
+  await navigator.serviceWorker.register("/sw.js");
+  const reg = await navigator.serviceWorker.ready;
+
+  await reg.showNotification("Bijou Caffe test notification", {
+    body: "This is a test system notification. If you can see this, system notifications are working on this device.",
+    icon: "/icons/icon-192x192.png",
+    badge: "/icons/icon-192x192.png",
+    tag: `bijou-test-${Date.now()}`,
+    data: { url: "/notifications", type: "TEST_NOTIFICATION" },
+    vibrate: [120, 60, 120],
+    renotify: true,
+  } as NotificationOptions);
+
+  return { ok: true as const };
+}
+
+export async function sendServerTestPush() {
+  return apiFetch<{ sent: number; failed: number; skipped: number; reason: string | null; message: string }>("/notifications/push/test", {
+    method: "POST",
+  });
+}

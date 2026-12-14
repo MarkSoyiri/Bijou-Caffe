@@ -294,9 +294,13 @@ export function OrdersPageClient() {
                   </Link>
 
                   <div className="flex items-center justify-between gap-3 border-t border-line/70 bg-cream/20 px-4 py-2.5">
-                    <div className="flex items-center gap-1.5 text-[11px] text-espresso/45">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-espresso/45">
                       <Clock3 size={12} />
-                      <span>{active ? "Active order" : isCancelled(order) ? "Closed" : "Completed"}</span>
+                      <span className="truncate">
+                        {active && (order as any).estimate
+                          ? ((order as any).fulfilmentType === "DELIVERY" ? `Est. delivery ${(order as any).estimate.label}` : `Est. ready ${(order as any).estimate.prepLabel}`)
+                          : active ? "Active order" : isCancelled(order) ? "Closed" : "Completed"}
+                      </span>
                     </div>
                     {retry ? (
                       <button

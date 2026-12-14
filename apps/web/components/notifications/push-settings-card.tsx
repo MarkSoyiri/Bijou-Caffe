@@ -2,12 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Bell, BellOff } from "lucide-react";
-import { disablePushNotifications, enablePushNotifications, getPushStatus, isPushSupported, syncPushSubscriptionIfGranted } from "@/lib/push";
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  getPushStatus,
+  isPushSupported,
+  sendLocalTestNotification,
+  sendServerTestPush,
+  syncPushSubscriptionIfGranted,
+} from "@/lib/push";
 
 export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
   const [status, setStatus] = useState<"idle" | "loading" | "enabling" | "disabling" | "enabled" | "unsupported" | "denied" | "error">("loading");
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [messageTone, setMessageTone] = useState<"info" | "error">("info");
+  const [testing, setTesting] = useState<"local" | "server" | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,6 +57,7 @@ export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
 
   async function enable() {
     setMessage(null);
+    setMessageTone("info");
     setStatus("enabling");
     try {
       await enablePushNotifications();
@@ -55,12 +66,14 @@ export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
     } catch (e: any) {
       if (typeof Notification !== "undefined" && Notification.permission === "denied") setStatus("denied");
       else setStatus("error");
+      setMessageTone("error");
       setMessage(e?.message || "Could not enable push notifications.");
     }
   }
 
   async function disable() {
     setMessage(null);
+    setMessageTone("info");
     setStatus("disabling");
     try {
       await disablePushNotifications();
@@ -68,9 +81,47 @@ export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
       setMessage("Push notifications disabled on this device.");
     } catch (e: any) {
       setStatus("error");
+      setMessageTone("error");
       setMessage(e?.message || "Could not disable push notifications.");
     }
   }
+
+  async function testLocal() {
+    setMessage(null);
+    setMessageTone("info");
+    setTesting("local");
+    try {
+      await sendLocalTestNotification();
+      setMessage("Test system notification sent. If you didn't see it, check your device/browser notification settings.");
+    } catch (e: any) {
+      setMessageTone("error");
+      setMessage(e?.message || "Could not send test notification.");
+    } finally {
+      setTesting(null);
+    }
+  }
+
+  async function testServer() {
+    setMessage(null);
+    setMessageTone("info");
+    setTesting("server");
+    try {
+      const res = await sendServerTestPush();
+      if (res.sent > 0) {
+        setMessage("Server test push sent. It should arrive as a system notification shortly (it may be suppressed if this app is currently focused).");
+      } else {
+        setMessageTone("error");
+        setMessage(res.message || "Server push was not delivered. Make sure push is enabled on this device.");
+      }
+    } catch (e: any) {
+      setMessageTone("error");
+      setMessage(e?.message || "Could not send server test push.");
+    } finally {
+      setTesting(null);
+    }
+  }
+
+  const canTestLocal = typeof window !== "undefined" && isPushSupported() && typeof Notification !== "undefined" && Notification.permission === "granted";
 
   return (
     <div className={compact ? "rounded-2xl border border-black/10 bg-white p-4" : "rounded-xl border border-[#dbe7d3] bg-[#f7faf4] px-4 py-4"}>
@@ -93,21 +144,45 @@ export function PushSettingsCard({ compact = false }: { compact?: boolean }) {
       ) : status === "denied" ? (
         <p className="mt-3 text-[12px] text-red-700">Browser notifications are blocked. Enable them in your browser/site settings, then try again.</p>
       ) : configured === false ? (
-        <p className="mt-3 text-[12px] text-brand-black/60">Push notifications are not configured on the server yet.</p>
-      ) : status === "enabled" ? (
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <p className="text-[12px] font-medium text-[#3F6A33]">Enabled on this device.</p>
-          <button type="button" onClick={() => void disable()} className="inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] font-semibold text-brand-black/75 hover:bg-black/[0.02] disabled:opacity-60">
-            Disable
-          </button>
+        <div className="mt-3">
+          <p className="text-[12px] text-brand-black/60">Push notifications are not configured on the server yet.</p>
+          {canTestLocal ? (
+            <button type="button" onClick={() => void testLocal()} disabled={testing !== null} className="mt-3 inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] font-semibold text-brand-black/70 hover:bg-black/[0.02] disabled:opacity-60">
+              {testing === "local" ? "Sending test..." : "Send test notification"}
+            </button>
+          ) : null}
+        </div>
+      ) : status === "enabled" || status === "disabling" ? (
+        <div className="mt-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-[12px] font-medium text-[#3F6A33]">Enabled on this device.</p>
+            <button type="button" onClick={() => void disable()} disabled={testing !== null || status === "disabling"} className="inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] font-semibold text-brand-black/75 hover:bg-black/[0.02] disabled:opacity-60">
+              {status === "disabling" ? "Disabling..." : "Disable"}
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void testLocal()} disabled={testing !== null || status === "disabling"} className="inline-flex items-center justify-center rounded-full border border-[#cfe3c2] bg-[#f4f9ef] px-4 py-2 text-[12px] font-semibold text-[#3F6A33] hover:bg-[#ebf5e3] disabled:opacity-60">
+              {testing === "local" ? "Sending test..." : "Send test notification"}
+            </button>
+            <button type="button" onClick={() => void testServer()} disabled={testing !== null || status === "disabling"} className="inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] font-semibold text-brand-black/70 hover:bg-black/[0.02] disabled:opacity-60">
+              {testing === "server" ? "Sending..." : "Test server push"}
+            </button>
+          </div>
         </div>
       ) : (
-        <button type="button" onClick={() => void enable()} disabled={status === "enabling" || status === "disabling"} className="mt-3 inline-flex items-center justify-center rounded-full bg-[#0D0D0D] px-4 py-2 text-[12px] font-semibold text-white hover:bg-black/85 disabled:opacity-60">
-          {status === "enabling" ? "Enabling..." : "Enable push notifications"}
-        </button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => void enable()} disabled={status === "enabling" || testing !== null} className="inline-flex items-center justify-center rounded-full bg-[#0D0D0D] px-4 py-2 text-[12px] font-semibold text-white hover:bg-black/85 disabled:opacity-60">
+            {status === "enabling" ? "Enabling..." : "Enable push notifications"}
+          </button>
+          {canTestLocal ? (
+            <button type="button" onClick={() => void testLocal()} disabled={testing !== null || status === "enabling"} className="inline-flex items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-[12px] font-semibold text-brand-black/70 hover:bg-black/[0.02] disabled:opacity-60">
+              {testing === "local" ? "Sending test..." : "Send test notification"}
+            </button>
+          ) : null}
+        </div>
       )}
 
-      {message && <p className={`mt-2 text-[12px] ${status === "error" || status === "denied" ? "text-red-700" : "text-brand-black/60"}`}>{message}</p>}
+      {message && <p className={`mt-2 text-[12px] ${messageTone === "error" || status === "error" || status === "denied" ? "text-red-700" : "text-brand-black/60"}`}>{message}</p>}
     </div>
   );
 }

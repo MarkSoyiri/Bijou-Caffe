@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -145,56 +145,51 @@ export default function RiderDashboardPage() {
   const offline = rider?.availability !== "AVAILABLE";
 
   return (
-    <div className="space-y-6">
-      <section className="overflow-hidden rounded-[28px] bg-[#0D0D0D] p-5 text-white shadow-[0_20px_60px_-30px_rgba(8,8,8,0.55)] sm:p-6">
-        <div className="flex items-start justify-between gap-4">
+    <div className="space-y-5">
+      <section className="overflow-hidden rounded-[24px] bg-[#0D0D0D] p-4 text-white shadow-[0_16px_40px_-28px_rgba(8,8,8,0.55)] sm:p-5">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#7ACD5D]">Rider dashboard</p>
-            <h1 className="mt-3 font-display text-[2.2rem] leading-[0.95] tracking-[0.01em] sm:text-[2.8rem]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[#7ACD5D]">Rider dashboard</p>
+            <h1 className="mt-2 font-display text-[1.8rem] leading-[0.95] tracking-[0.01em] sm:text-[2.2rem]">
               Good to see you, <span className="text-[#DCEFD5]">{firstName(rider?.user?.fullName)}</span>.
             </h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-white/60">
+            <p className="mt-2 max-w-xl text-[13px] leading-5 text-white/60">
               {approvalBlocked
-                ? "Your account is pending approval. You’ll be able to go online once an administrator approves it."
+                ? "Your account is pending approval. You'll be able to go online once an administrator approves it."
                 : inactive
                 ? "Your account is currently not active. Please contact an administrator."
                 : offline
-                ? "You’re offline. Go online when you’re ready to receive deliveries."
+                ? "You're offline. Go online when you're ready to receive deliveries."
                 : stats.pending > 0
                 ? `You have ${stats.pending} new assignment${stats.pending === 1 ? "" : "s"} waiting.`
-                : "You’re online and ready for the next delivery."}
+                : "You're online and ready for the next delivery."}
             </p>
           </div>
-          <div className="hidden shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 sm:block">
-            <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Status</p>
-            <div className="mt-2 flex items-center gap-2">
+          <div className="hidden shrink-0 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5 sm:block">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Status</p>
+            <div className="mt-1.5 flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${rider?.availability === "AVAILABLE" ? "bg-[#7ACD5D]" : "bg-white/25"}`} />
-              <span className="text-sm font-medium text-white/85">{rider?.availability === "AVAILABLE" ? "Online" : "Offline"}</span>
+              <span className="text-[13px] font-medium text-white/85">{rider?.availability === "AVAILABLE" ? "Online" : "Offline"}</span>
             </div>
-            <p className="mt-1 text-[11px] text-white/40">Approval: {rider?.approvalStatus?.toLowerCase() || "—"}</p>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Today</p>
-            <p className="mt-2 font-display text-3xl leading-none text-white">{stats.today}</p>
-            <p className="mt-1.5 text-[11px] text-white/45">deliveries</p>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">Today</p>
+            <p className="mt-1.5 font-display text-[1.75rem] leading-none text-white">{stats.today}</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Completed</p>
-            <p className="mt-2 font-display text-3xl leading-none text-white">{stats.completedToday}</p>
-            <p className="mt-1.5 text-[11px] text-white/45">today</p>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">Completed</p>
+            <p className="mt-1.5 font-display text-[1.75rem] leading-none text-white">{stats.completedToday}</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Pending</p>
-            <p className="mt-2 font-display text-3xl leading-none text-[#CFECC2]">{stats.pending}</p>
-            <p className="mt-1.5 text-[11px] text-white/45">assignments</p>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">Pending</p>
+            <p className="mt-1.5 font-display text-[1.75rem] leading-none text-[#CFECC2]">{stats.pending}</p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-white/40">Active</p>
-            <p className="mt-2 font-display text-3xl leading-none text-white">{stats.active}</p>
-            <p className="mt-1.5 text-[11px] text-white/45">in progress</p>
+          <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-3">
+            <p className="text-[10px] uppercase tracking-[0.14em] text-white/40">Active</p>
+            <p className="mt-1.5 font-display text-[1.75rem] leading-none text-white">{stats.active}</p>
           </div>
         </div>
       </section>
@@ -214,7 +209,7 @@ export default function RiderDashboardPage() {
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand-black/40">Active deliveries</p>
-            <h2 className="mt-1 font-display text-3xl tracking-[0.01em] text-brand-black">What needs your attention</h2>
+            <h2 className="mt-1 font-display text-2xl tracking-[0.01em] text-brand-black sm:text-[1.75rem]">What needs your attention</h2>
           </div>
           <Link href="/rider/deliveries" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#4D8A39] hover:text-[#3E722D]">
             View all <ArrowRight size={15} />
@@ -224,7 +219,7 @@ export default function RiderDashboardPage() {
         {!nextDelivery ? (
           <EmptyState
             title="No active deliveries"
-            message={rider?.availability === "AVAILABLE" ? "You're online. New assignments will appear here when they’re ready." : "Go online to receive new delivery assignments."}
+            message={rider?.availability === "AVAILABLE" ? "You're online. New assignments will appear here when theyâ€™re ready." : "Go online to receive new delivery assignments."}
             icon={<Package size={22} />}
           />
         ) : (
@@ -300,7 +295,7 @@ export default function RiderDashboardPage() {
                   {d.status !== "ASSIGNED" && (
                     <div className="mt-4 flex items-center justify-between gap-3 border-t border-black/[0.06] pt-3">
                       <p className="text-[12px] text-brand-black/45">
-                        {(order?.items || []).length} item{(order?.items || []).length === 1 ? "" : "s"} • {formatGhs(order?.totalPesewas || 0)}
+                        {(order?.items || []).length} item{(order?.items || []).length === 1 ? "" : "s"} â€¢ {formatGhs(order?.totalPesewas || 0)}
                       </p>
                       <Link href="/rider/deliveries" className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#4D8A39]">
                         Manage delivery <ArrowRight size={13} />

@@ -44,6 +44,8 @@ export interface Product {
   signatureOrder: number;
   customizationGroups: CustomizationGroup[];
   preparationNotes: string | null;
+  /** Optional kitchen prep time (minutes) used for workload-aware order estimates. */
+  preparationMinutes?: number | null;
   isArchived?: boolean;
   createdAt: string;
   updatedAt: string;

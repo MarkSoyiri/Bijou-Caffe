@@ -25,7 +25,7 @@ export default function AdminSettingsPage() {
     setSaving(true);
     try {
       const payload: any = {};
-      for (const k of ["cafeInfo","contact","openingHours","delivery","operations","preparation","notifications","announcements","dispatch","reservations","orderConfirmation"]) {
+      for (const k of ["cafeInfo","contact","openingHours","delivery","operations","preparation","notifications","announcements","dispatch","reservations","orderConfirmation","estimation"]) {
         if (settings?.[k] !== undefined) payload[k] = settings[k];
       }
       if (payload.contact) {
@@ -70,6 +70,7 @@ export default function AdminSettingsPage() {
 
   const ops = settings.operations || {};
   const prep = settings.preparation || {};
+  const estimation = settings.estimation || {};
   const notif = settings.notifications || {};
   const ann = settings.announcements || {};
   const cafe = settings.cafeInfo || {};
@@ -199,12 +200,41 @@ export default function AdminSettingsPage() {
         </section>
 
         <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
+          <div>
+            <h2 className="font-semibold">Order Time Estimates</h2>
+            <p className="mt-1 text-xs text-brand-black/60">Workload-aware preparation and delivery estimates shown to customers and staff. Estimates are ranges, not guarantees.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className="block text-sm">Default prep minutes<input type="number" min={1} value={estimation.defaultPreparationMinutes ?? 15} onChange={(e)=>set(["estimation","defaultPreparationMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Kitchen capacity (parallel orders)<input type="number" min={1} value={estimation.kitchenCapacity ?? 3} onChange={(e)=>set(["estimation","kitchenCapacity"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Delivery buffer (minutes)<input type="number" min={0} value={estimation.deliveryBufferMinutes ?? 8} onChange={(e)=>set(["estimation","deliveryBufferMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Min prep minutes<input type="number" min={1} value={estimation.minPreparationMinutes ?? 10} onChange={(e)=>set(["estimation","minPreparationMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max prep minutes<input type="number" min={1} value={estimation.maxPreparationMinutes ?? 120} onChange={(e)=>set(["estimation","maxPreparationMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Min delivery minutes<input type="number" min={1} value={estimation.minDeliveryMinutes ?? 15} onChange={(e)=>set(["estimation","minDeliveryMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max delivery minutes<input type="number" min={1} value={estimation.maxDeliveryMinutes ?? 90} onChange={(e)=>set(["estimation","maxDeliveryMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Busy-period multiplier (%)<input type="number" min={50} max={300} value={estimation.busyPeriodMultiplierPercent ?? 100} onChange={(e)=>set(["estimation","busyPeriodMultiplierPercent"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max delivery distance (km)<input type="number" min={1} value={estimation.maxDeliveryDistanceKm ?? 25} onChange={(e)=>set(["estimation","maxDeliveryDistanceKm"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Fallback delivery min/km<input type="number" min={1} value={estimation.fallbackDeliveryMinutesPerKm ?? 4} onChange={(e)=>set(["estimation","fallbackDeliveryMinutesPerKm"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Base delivery minutes<input type="number" min={0} value={estimation.baseDeliveryMinutes ?? 10} onChange={(e)=>set(["estimation","baseDeliveryMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">
           <h2 className="font-semibold">Dispatch</h2>
           <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={!!dispatch.autoAssignEnabled} onChange={(e)=>set(["dispatch","autoAssignEnabled"], e.target.checked)} /> Auto-assign deliveries</label>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">Offer expiry (seconds)<input type="number" min={15} value={dispatch.offerExpirySeconds ?? 120} onChange={(e)=>set(["dispatch","offerExpirySeconds"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
             <label className="block text-sm">Max active deliveries per rider<input type="number" min={1} value={dispatch.maxActiveDeliveriesPerRider ?? 1} onChange={(e)=>set(["dispatch","maxActiveDeliveriesPerRider"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Max rider GPS age (minutes)<input type="number" min={1} value={dispatch.maxRiderGpsAgeMinutes ?? 10} onChange={(e)=>set(["dispatch","maxRiderGpsAgeMinutes"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm">Dispatch retry interval (seconds)<input type="number" min={10} value={dispatch.dispatchRetryIntervalSeconds ?? 30} onChange={(e)=>set(["dispatch","dispatchRetryIntervalSeconds"], Number(e.target.value))} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2" /></label>
+            <label className="block text-sm sm:col-span-2">Rider selection strategy
+              <select value={dispatch.selectionStrategy ?? "FASTEST_ETA"} onChange={(e)=>set(["dispatch","selectionStrategy"], e.target.value)} className="mt-1 w-full rounded-lg border border-black/10 px-3 py-2">
+                <option value="FASTEST_ETA">Fastest ETA (ORS when available, fallback to workload)</option>
+                <option value="LEAST_WORKLOAD">Least workload first</option>
+              </select>
+            </label>
           </div>
+          <p className="text-xs text-brand-black/55">When auto-assign is off, manual assignment remains available. GPS/route-based selection is only used when rider location is fresh and routing is configured.</p>
         </section>
 
         <section className="rounded-2xl border border-black/10 bg-white p-5 space-y-4">

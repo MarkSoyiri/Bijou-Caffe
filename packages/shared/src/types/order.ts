@@ -147,6 +147,7 @@ export interface Order {
   internalNotesUpdatedBy?: string | null;
   internalNotesUpdatedByName?: string | null;
   deliveryInfo?: OrderDeliverySummary | null;
+  estimate?: OrderEstimate | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -169,6 +170,42 @@ export interface TrackingDeliveryInfo {
   failedAt: string | null;
   failureReason: string | null;
   estimatedArrivalAt: string | null;
+}
+
+export interface OrderEstimate {
+  prepMinutesMin: number;
+  prepMinutesMax: number;
+  deliveryMinutesMin: number | null;
+  deliveryMinutesMax: number | null;
+  totalMinutesMin: number;
+  totalMinutesMax: number;
+  readyAtMin: string | null;
+  readyAtMax: string | null;
+  deliverAtMin: string | null;
+  deliverAtMax: string | null;
+  calculatedAt: string | null;
+  source: "AUTO" | "MANUAL";
+  note: string | null;
+  label: string;
+  prepLabel: string;
+  deliveryDistanceKm?: number | null;
+  deliveryTravelMinutes?: number | null;
+  isLiveRoute?: boolean;
+  routeProvider?: string | null;
+  riderLocationUpdatedAt?: string | null;
+  routeCalculatedAt?: string | null;
+}
+
+export interface KitchenWorkloadSnapshot {
+  waitingCount: number;
+  preparingCount: number;
+  readyCount: number;
+  activeCount: number;
+  kitchenCapacity: number;
+  status: "LOW" | "MODERATE" | "HIGH" | "VERY_HIGH";
+  estimatedPrepMinutesMin: number;
+  estimatedPrepMinutesMax: number;
+  estimatedPrepLabel: string;
 }
 
 export interface PublicOrderTracking {
@@ -202,6 +239,7 @@ export interface PublicOrderTracking {
   rider?: TrackingRiderInfo | null;
   deliveryTracking?: TrackingDeliveryInfo | null;
   deliveryLocation?: DeliveryMapLocation | null;
+  estimate?: OrderEstimate | null;
 }
 
 export interface CheckoutInitResponse {
