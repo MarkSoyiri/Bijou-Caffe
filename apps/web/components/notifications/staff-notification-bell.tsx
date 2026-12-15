@@ -56,6 +56,7 @@ export function StaffNotificationBell({ scope, href = "/admin/notifications" }: 
 
   useEffect(() => {
     const socket = connectSocket();
+    if (!socket) return;
     const onNew = (payload: { notification: Notif; unreadCount: number }) => {
       qc.setQueryData(["notifications-unread-count"], { unreadCount: payload.unreadCount });
       qc.setQueryData(["notifications", "bell"], (old: any) => {

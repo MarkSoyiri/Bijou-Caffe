@@ -196,6 +196,7 @@ export function TrackingPageClient({ reference }: { reference: string }) {
 
   useEffect(() => {
     const socket = connectSocket();
+    if (!socket) return;
     const onEstimate = (payload: any) => {
       if (!payload || payload.reference !== reference) return;
       if (payload.estimate) {
