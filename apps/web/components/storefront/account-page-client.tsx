@@ -29,7 +29,7 @@ type Prefs = { promotionalEmail: boolean; promotionalSms: boolean; transactional
 
 interface UserAccount {
   fullName: string;
-  email: string;
+  email: string | null;
   phone?: string | null;
   role: string;
 }
@@ -113,6 +113,11 @@ export default function AccountPageClient() {
   const [loggingOut, setLoggingOut] = useState(false);
   const [pushStatus, setPushStatus] = useState<"idle" | "enabling" | "disabling" | "enabled" | "unsupported" | "denied" | "error">("idle");
   const [pushConfigured, setPushConfigured] = useState<boolean | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -120,6 +125,8 @@ export default function AccountPageClient() {
       .then(async (data) => {
         if (!mounted) return;
         setUser(data.user);
+        setProfileName(data.user.fullName || "");
+        setProfileEmail(data.user.email || "");
         const myOrders = await apiFetch<{ orders: Order[] }>("/orders/my").catch(() => ({ orders: [] }));
         if (mounted) setOrders(myOrders.orders || []);
       })
@@ -210,6 +217,27 @@ export default function AccountPageClient() {
     }
   }
 
+  async function saveProfile() {
+    if (savingProfile) return;
+    setSavingProfile(true);
+    setProfileMsg(null);
+    try {
+      const data = await apiFetch<{ user: UserAccount }>("/auth/me", {
+        method: "PATCH",
+        body: JSON.stringify({ fullName: profileName.trim(), email: profileEmail.trim() || null }),
+      });
+      setUser(data.user);
+      setProfileName(data.user.fullName || "");
+      setProfileEmail(data.user.email || "");
+      setEditingProfile(false);
+      setProfileMsg("Profile updated.");
+    } catch (e: any) {
+      setProfileMsg(e?.message || "Could not update profile.");
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
   if (loading) return <Skeleton />;
 
   if (authChecked && !user) {
@@ -254,8 +282,9 @@ export default function AccountPageClient() {
 
   if (!user) return null;
 
-  const firstName = user.fullName.split(" ")[0] || "there";
-  const initials = user.fullName.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "B";
+  const displayName = (user.fullName && user.fullName !== "Customer") ? user.fullName : "";
+  const firstName = displayName ? (displayName.split(" ")[0] || "there") : "there";
+  const initials = displayName ? displayName.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "B" : "B";
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-8 pt-4 sm:px-6 sm:pt-6">
@@ -271,14 +300,42 @@ export default function AccountPageClient() {
             {initials}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-[2rem] leading-none text-ink">{user.fullName}</p>
-            <p className="mt-2 truncate text-[13px] text-espresso/60">{user.email}</p>
-            {user.phone && <p className="mt-0.5 text-[12px] text-espresso/45">{user.phone}</p>}
+            <p className="truncate font-display text-[2rem] leading-none text-ink">{user.fullName || "Customer"}</p>
+            <p className="mt-2 truncate text-[13px] text-espresso/60">{user.email || "Add an email address (optional)"}</p>
+            {user.phone ? <p className="mt-0.5 text-[12px] text-espresso/45">{user.phone} <span className="text-[#6a8d5a]">(verified)</span></p> : <p className="mt-0.5 text-[12px] text-espresso/45">No phone number yet</p>}
           </div>
         </div>
       </section>
 
-
+      <section className="mt-4 overflow-hidden rounded-[1.25rem] border border-line bg-paper">
+        <div className="flex items-center justify-between gap-3 bg-ink px-4 py-3">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-cream-light">Profile details</p>
+          {!editingProfile && (
+            <button type="button" onClick={() => { setEditingProfile(true); setProfileMsg(null); setProfileName(user.fullName || ""); setProfileEmail(user.email || ""); }} className="text-[11px] font-semibold text-cream-light/80 hover:text-cream-light">Edit</button>
+          )}
+        </div>
+        <div className="space-y-3 p-4">
+          {!editingProfile ? (
+            <>
+              <div><p className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Full name</p><p className="mt-1 text-sm text-ink">{user.fullName || "Not set"}</p></div>
+              <div><p className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Email (optional)</p><p className="mt-1 text-sm text-ink">{user.email || "Not set"}</p></div>
+              <div><p className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Phone number</p><p className="mt-1 text-sm text-ink">{user.phone || "Not set"}{user.phone ? <span className="ml-2 text-[11px] text-[#6a8d5a]">Verified</span> : null}</p></div>
+              {profileMsg && <p className="text-[12px] text-[#6a8d5a]">{profileMsg}</p>}
+            </>
+          ) : (
+            <>
+              <label className="block"><span className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Full name</span><input value={profileName} onChange={(e) => setProfileName(e.target.value)} className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-[#7ACD5D]" placeholder="Your name" /></label>
+              <label className="block"><span className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Email (optional)</span><input value={profileEmail} onChange={(e) => setProfileEmail(e.target.value)} type="email" className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-[#7ACD5D]" placeholder="you@example.com" /></label>
+              <div><p className="text-[11px] uppercase tracking-[0.12em] text-espresso/45">Phone number</p><p className="mt-1 text-sm text-ink">{user.phone || "Not set"}{user.phone ? <span className="ml-2 text-[11px] text-[#6a8d5a]">Verified</span> : null}</p></div>
+              {profileMsg && <p className="text-[12px] text-red-700">{profileMsg}</p>}
+              <div className="flex gap-2 pt-1">
+                <button type="button" onClick={() => void saveProfile()} disabled={savingProfile} className="rounded-full bg-forest px-4 py-2 text-sm font-semibold text-cream-light disabled:opacity-50">{savingProfile ? "Saving..." : "Save"}</button>
+                <button type="button" onClick={() => { setEditingProfile(false); setProfileMsg(null); setProfileName(user.fullName || ""); setProfileEmail(user.email || ""); }} className="rounded-full border border-line px-4 py-2 text-sm font-semibold text-ink">Cancel</button>
+              </div>
+            </>
+          )}
+        </div>
+      </section>
 
       <div className="mt-4 space-y-4">
         <section className="overflow-hidden rounded-[1.25rem] border border-[#e2e4dc] bg-gradient-to-br from-[#fcfcfa] to-[#eef0e8]">
