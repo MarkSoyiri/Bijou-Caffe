@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -6,11 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Plus, Search, X } from "lucide-react";
 import type { Product } from "@bijou/shared";
-import { fetchCategories, fetchMenu, fetchProducts } from "@/lib/menu";
+import { fetchCategories, fetchProducts } from "@/lib/menu";
 import { markMenuEntered } from "@/lib/visitor-preference";
-import { categoryImage, images, productImage } from "@/lib/images";
+import { productImage } from "@/lib/images";
 import { formatGhs } from "@/lib/format";
 import { useCartStore } from "@/stores/cart-store";
 import { useUiStore } from "@/stores/ui-store";
@@ -39,12 +39,12 @@ function useAddToCart() {
       selections: [],
       specialInstructions: "",
     });
-    push(`${product.name} added to your bag`, "success");
+    push(`${product.name} added to cart`, "success");
     openCart();
   };
 }
 
-function FeaturedBanner({ products }: { products: Product[] }) {
+function FeaturedCarousel({ products }: { products: Product[] }) {
   const [index, setIndex] = useState(0);
   const addToCart = useAddToCart();
   const slides = products.slice(0, 5);
@@ -63,18 +63,19 @@ function FeaturedBanner({ products }: { products: Product[] }) {
 
   if (slides.length === 0) return null;
   const product = slides[index];
+  const unavailable = product.availability !== "AVAILABLE";
 
   return (
-    <section className="container-bijou pt-4 sm:pt-6">
-      <div className="relative overflow-hidden rounded-[1.75rem] bg-brand-black sm:rounded-[2rem]">
-        <div className="relative min-h-[200px] sm:min-h-[260px] lg:min-h-[300px]">
+    <section className="pt-4 sm:pt-5">
+      <div className="relative overflow-hidden rounded-3xl bg-[#F7F7F5]">
+        <div className="relative min-h-[180px] sm:min-h-[230px] lg:min-h-[270px]">
           <AnimatePresence mode="wait">
             <motion.div
               key={product.id}
-              initial={{ opacity: 0.4, scale: 1.02 }}
-              animate={{ opacity: 1, scale: 1 }}
+              initial={{ opacity: 0.4 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0.4 }}
-              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.35 }}
               className="absolute inset-0"
             >
               <Image
@@ -87,29 +88,24 @@ function FeaturedBanner({ products }: { products: Product[] }) {
               />
             </motion.div>
           </AnimatePresence>
-          <div className="absolute inset-0 bg-gradient-to-r from-brand-black/80 via-brand-black/45 to-brand-black/10" />
-          <div className="absolute inset-0 bg-gradient-to-t from-brand-black/55 via-transparent to-brand-black/10" />
-
-          <div className="relative z-10 flex min-h-[200px] flex-col justify-end p-5 sm:min-h-[260px] sm:p-7 lg:min-h-[300px] lg:p-8">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-accent">Featured</p>
-            <h2 className="mt-2 max-w-xl font-display text-[clamp(2rem,6vw,4rem)] leading-[0.9] tracking-[0.01em] text-white">
+          <div className="absolute inset-0 bg-gradient-to-r from-black/60 via-black/25 to-black/5" />
+          <div className="relative z-10 flex min-h-[180px] flex-col justify-end p-5 sm:min-h-[230px] sm:p-7 lg:min-h-[270px]">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/75">Featured</p>
+            <h2 className="mt-2 max-w-xl text-[1.6rem] font-semibold leading-[0.95] tracking-[-0.02em] text-white sm:text-[2.25rem]">
               {product.name}
             </h2>
-            <p className="mt-2 text-sm font-semibold text-white/80">{formatGhs(product.pricePesewas)}</p>
-            <div className="mt-4 flex flex-wrap items-center justify-end gap-2 sm:justify-start sm:gap-3">
+            <p className="mt-2 text-[14px] font-medium text-white/90">{formatGhs(product.pricePesewas)}</p>
+            <div className="mt-4 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => addToCart(product)}
-                disabled={product.availability !== "AVAILABLE"}
-                className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-[13px] font-semibold text-brand-black transition hover:bg-accent hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:px-6 sm:py-3 sm:text-sm"
+                disabled={unavailable}
+                className="inline-flex min-h-[36px] items-center gap-2 rounded-full bg-white px-4 text-[13px] font-semibold text-[#111111] transition hover:bg-white/90 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {product.availability !== "AVAILABLE" ? "Unavailable" : product.customizationGroups.length > 0 ? "Customise" : "Order Now"}
-                <ArrowRight size={15} />
+                {unavailable ? "Unavailable" : product.customizationGroups.length > 0 ? "Choose options" : "Add to cart"}
+                <ArrowRight size={14} />
               </button>
-              <Link
-                href={`/menu/${product.slug}`}
-                className="inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2.5 text-[13px] font-semibold text-white transition hover:bg-white hover:text-brand-black sm:px-5 sm:py-3 sm:text-sm"
-              >
+              <Link href={`/menu/${product.slug}`} className="text-[13px] font-medium text-white underline underline-offset-4">
                 View
               </Link>
             </div>
@@ -117,138 +113,100 @@ function FeaturedBanner({ products }: { products: Product[] }) {
 
           {slides.length > 1 && (
             <>
-              <div className="absolute bottom-5 right-5 z-10 hidden items-center gap-2 sm:flex">
-                <button
-                  type="button"
-                  onClick={() => setIndex((i) => (i - 1 + slides.length) % slides.length)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-brand-black/20 text-white backdrop-blur transition hover:bg-white hover:text-brand-black"
-                  aria-label="Previous featured item"
-                >
+              <div className="absolute right-4 top-4 z-10 hidden items-center gap-2 sm:flex">
+                <button type="button" onClick={() => setIndex((i) => (i - 1 + slides.length) % slides.length)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#111111] transition hover:bg-white" aria-label="Previous slide">
                   <ChevronLeft size={16} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIndex((i) => (i + 1) % slides.length)}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-brand-black/20 text-white backdrop-blur transition hover:bg-white hover:text-brand-black"
-                  aria-label="Next featured item"
-                >
+                <button type="button" onClick={() => setIndex((i) => (i + 1) % slides.length)} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#111111] transition hover:bg-white" aria-label="Next slide">
                   <ChevronRight size={16} />
                 </button>
               </div>
-              <div className="absolute bottom-4 left-5 z-10 flex items-center gap-1.5 sm:left-8 lg:left-10">
+              <div className="absolute bottom-4 right-4 z-10 flex items-center gap-1.5">
                 {slides.map((s, i) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setIndex(i)}
-                    aria-label={`Go to featured item ${i + 1}`}
-                    className={`h-1.5 rounded-full transition-all ${i === index ? "w-6 bg-accent" : "w-1.5 bg-white/45 hover:bg-white/70"}`}
-                  />
+                  <button key={s.id} type="button" onClick={() => setIndex(i)} aria-label={`Go to slide ${i + 1}`} className={`h-1.5 rounded-full transition-all ${i === index ? "w-5 bg-[#7ACD5D]" : "w-1.5 bg-white/60"}`} />
                 ))}
               </div>
             </>
           )}
         </div>
       </div>
-
-
     </section>
   );
 }
 
-function CategoryRow({
-  categories,
-  active,
-  onSelect,
-}: {
-  categories: { id: string; name: string; slug: string; image?: string | null }[];
-  active: string;
-  onSelect: (slug: string) => void;
-}) {
-  return (
-    <section className="container-bijou pt-8 sm:pt-10">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-2xl tracking-[0.01em] text-brand-black sm:text-3xl">Categories</h2>
-      </div>
-      <div className="-mx-4 mt-4 flex gap-4 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0">
-        <button type="button" onClick={() => onSelect("")} className="group flex w-[72px] shrink-0 flex-col items-center gap-2 sm:w-[84px]">
-          <span
-            className={`relative flex h-[68px] w-[68px] items-center justify-center overflow-hidden rounded-full border-2 transition sm:h-[76px] sm:w-[76px] ${
-              active === "" ? "border-accent bg-accent/10" : "border-brand-black/10 bg-brand-offwhite group-hover:border-brand-black/25"
-            }`}
-          >
-            <span className={`font-display text-xl ${active === "" ? "text-accent" : "text-brand-black"}`}>All</span>
-          </span>
-          <span className={`text-center text-[11px] font-medium leading-tight ${active === "" ? "text-accent" : "text-brand-black/70"}`}>All</span>
-        </button>
-        {categories.map((cat) => {
-          const isActive = active === cat.slug;
-          const img = categoryImage(cat.slug, cat.image);
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => onSelect(cat.slug)}
-              className="group flex w-[72px] shrink-0 flex-col items-center gap-2 sm:w-[84px]"
-            >
-              <span
-                className={`relative h-[68px] w-[68px] overflow-hidden rounded-full border-2 transition sm:h-[76px] sm:w-[76px] ${
-                  isActive ? "border-accent" : "border-brand-black/10 group-hover:border-brand-black/25"
-                }`}
-              >
-                <Image src={img} alt={cat.name} fill sizes="76px" className="object-cover transition duration-500 group-hover:scale-105" />
-                {isActive && <span className="absolute inset-0 rounded-full ring-2 ring-inset ring-accent/20" />}
-              </span>
-              <span className={`text-center text-[11px] font-medium leading-tight ${isActive ? "text-accent" : "text-brand-black/70"}`}>
-                {cat.name}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-function CompactProductCard({ product }: { product: Product }) {
+function MenuProductRow({ product }: { product: Product }) {
   const addToCart = useAddToCart();
   const unavailable = product.availability !== "AVAILABLE";
   const image = productImage(product);
+  const hasOptions = product.customizationGroups.length > 0;
 
   return (
-    <article className="group flex h-full flex-col">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-[1.25rem] bg-brand-offwhite sm:aspect-[4/3.1]">
-        <Link href={`/menu/${product.slug}`} className="absolute inset-0 z-10" aria-label={`View ${product.name}`}>
-          <Image
-            src={image}
-            alt={product.name}
-            fill
-            sizes="(max-width: 640px) 72vw, (max-width: 1024px) 40vw, 25vw"
-            className="object-cover transition-transform duration-700 ease-editorial group-hover:scale-[1.04]"
-          />
-        </Link>
-        {(product.popular || unavailable) && (
-          <span className={`absolute left-3 top-3 z-10 rounded-full px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-white ${unavailable ? "bg-brand-black/85" : "bg-accent/90"}`}>
-            {unavailable ? "Unavailable" : "Popular"}
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col pt-2.5">
-        <Link href={`/menu/${product.slug}`} className="line-clamp-2 font-display text-[1.25rem] leading-[0.95] tracking-[0.01em] text-brand-black transition hover:text-accent sm:text-[1.4rem]">
+    <article className="flex items-center gap-4 border-b border-black/[0.07] py-4 last:border-b-0 sm:hidden">
+      <Link href={`/menu/${product.slug}`} className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-[#F7F7F5]">
+        <Image src={image} alt={product.name} fill sizes="92px" className="object-cover" />
+        {unavailable ? <span className="absolute inset-0 bg-white/55" /> : null}
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link href={`/menu/${product.slug}`} className="block text-[15px] font-semibold leading-5 text-[#111111]">
           {product.name}
         </Link>
-        <div className="mt-auto flex items-center justify-between gap-3 pt-2">
-          <p className="text-sm font-semibold text-brand-black">{formatGhs(product.pricePesewas)}</p>
+        {product.description ? (
+          <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-[#111111]/55">{product.description}</p>
+        ) : null}
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-[14px] font-semibold text-[#111111]">{formatGhs(product.pricePesewas)}</p>
           <button
             type="button"
             onClick={() => addToCart(product)}
             disabled={unavailable}
-            aria-label={product.customizationGroups.length > 0 ? `Customise ${product.name}` : `Add ${product.name} to bag`}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-black text-white transition hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+            aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to cart`}
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus size={16} />
           </button>
         </div>
+      </div>
+    </article>
+  );
+}
+
+function MenuProductCard({ product }: { product: Product }) {
+  const addToCart = useAddToCart();
+  const unavailable = product.availability !== "AVAILABLE";
+  const image = productImage(product);
+  const hasOptions = product.customizationGroups.length > 0;
+
+  return (
+    <article className="group hidden sm:block">
+      <Link href={`/menu/${product.slug}`} className="relative block aspect-[4/3.8] overflow-hidden rounded-2xl bg-[#F7F7F5]">
+        <Image src={image} alt={product.name} fill sizes="(max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-500 group-hover:scale-[1.02]" />
+        {unavailable ? (
+          <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#111111]/70">
+            Unavailable
+          </span>
+        ) : null}
+      </Link>
+      <div className="pt-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <Link href={`/menu/${product.slug}`} className="block text-[15px] font-semibold leading-5 text-[#111111] transition hover:text-[#5E9E45]">
+              {product.name}
+            </Link>
+            {product.description ? (
+              <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-[#111111]/55">{product.description}</p>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => addToCart(product)}
+            disabled={unavailable}
+            aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to cart`}
+            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+        <p className="mt-2 text-[14px] font-medium text-[#111111]">{formatGhs(product.pricePesewas)}</p>
       </div>
     </article>
   );
@@ -261,11 +219,12 @@ export function MenuPageClient() {
   useEffect(() => {
     markMenuEntered();
   }, []);
+
   const initialCategory = sp.get("category") || "";
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [category, setCategory] = useState(initialCategory);
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -277,12 +236,15 @@ export function MenuPageClient() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+
   const categoriesQuery = useQuery({ queryKey: ["categories"], queryFn: fetchCategories });
   const productsQuery = useQuery({
     queryKey: ["products", { category, search: debounced }],
     queryFn: () => fetchProducts({ category: category || undefined, search: debounced || undefined, limit: 24 }),
   });
-  const menuQuery = useQuery({ queryKey: ["menu"], queryFn: fetchMenu });
 
   const categories = categoriesQuery.data?.categories ?? [];
   const rawProducts = productsQuery.data?.items ?? [];
@@ -291,40 +253,11 @@ export function MenuPageClient() {
     const bd = b.category?.slug === "drinks" ? 1 : 0;
     return ad - bd;
   });
-  const mainPlateProducts = products.filter((p) => p.category?.slug === "main-plates");
-  const quickPlateProducts = products.filter((p) => p.category?.slug === "quick-plates");
-  const drinkProducts = products.filter((p) => p.category?.slug === "drinks");
-  const foodProducts = products.filter((p) => p.category?.slug !== "drinks");
   const activeCategory = categories.find((item) => item.slug === category);
 
   const featured = useMemo(() => {
     const picks = products.filter((p) => p.featured || p.popular);
     return (picks.length > 0 ? picks : products).slice(0, 5);
-  }, [products]);
-
-  const signatureProducts = useMemo(() => {
-    const all = menuQuery.data?.products ?? [];
-    return all
-      .filter((p) => p.signature)
-      .sort((a, b) => (a.signatureOrder ?? 0) - (b.signatureOrder ?? 0) || a.name.localeCompare(b.name));
-  }, [menuQuery.data?.products]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const scrollToSignature = () => {
-      if (window.location.hash !== "#signature") return;
-      const el = document.getElementById("signature");
-      if (!el) return;
-      window.setTimeout(() => el.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
-    };
-    scrollToSignature();
-    window.addEventListener("hashchange", scrollToSignature);
-    return () => window.removeEventListener("hashchange", scrollToSignature);
-  }, [signatureProducts.length, menuQuery.isLoading]);
-
-  const popular = useMemo(() => {
-    const picks = products.filter((p) => p.popular || p.featured);
-    return (picks.length > 0 ? picks : products).slice(0, 8);
   }, [products]);
 
   function onCategory(next: string) {
@@ -339,217 +272,175 @@ export function MenuPageClient() {
     setSearch("");
     setDebounced("");
     onCategory("");
+    setSearchOpen(false);
   }
 
   const hasFilters = Boolean(debounced || category);
-  const showPopular = !hasFilters && popular.length > 0;
+
+  const grouped = useMemo(() => {
+    if (hasFilters) return [];
+    const map = new Map<string, { id: string; name: string; slug: string; products: Product[] }>();
+    for (const p of products) {
+      const slug = p.category?.slug || "other";
+      const name = p.category?.name || "Other";
+      const id = p.category?.id || slug;
+      if (!map.has(slug)) map.set(slug, { id, name, slug, products: [] });
+      map.get(slug)!.products.push(p);
+    }
+    const ordered: { id: string; name: string; slug: string; products: Product[] }[] = [];
+    for (const c of categories) {
+      const g = map.get(c.slug);
+      if (g && g.products.length > 0) ordered.push(g);
+    }
+    for (const [slug, g] of map) {
+      if (!ordered.find((o) => o.slug === slug) && g.products.length > 0) ordered.push(g);
+    }
+    return ordered;
+  }, [products, categories, hasFilters]);
 
   return (
-    <div className="pb-14">
-      {/* MENU HEADER */}
-      <div className="sticky top-[72px] z-30 border-b border-brand-black/[0.08] bg-white/94 backdrop-blur-xl sm:top-20">
-        <div className="container-bijou py-3">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <label className="relative block min-w-0 flex-1">
-              <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-black/40" />
-              <input
-                ref={searchRef}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search the menu..."
-                className="w-full rounded-2xl border border-brand-black/[0.08] bg-brand-offwhite/80 py-3 pl-11 pr-11 text-[14px] text-brand-black shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] outline-none transition placeholder:text-brand-black/40 focus:border-accent/40 focus:bg-white focus:shadow-[0_0_0_4px_rgba(102,139,83,0.10)]"
-                aria-label="Search the menu"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-brand-black/40 transition hover:bg-brand-black/5 hover:text-brand-black"
-                  aria-label="Clear search"
-                >
-                  <X size={15} />
-                </button>
-              )}
-            </label>
-
+    <div className="bg-white pb-[calc(88px+env(safe-area-inset-bottom,0px))]">
+      <div className="sticky top-[72px] z-30 border-b border-black/[0.06] bg-white/96 backdrop-blur supports-[backdrop-filter]:bg-white/[0.92] sm:top-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 py-3">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#111111] sm:text-[26px]">Menu</h1>
+            </div>
             <button
               type="button"
-              onClick={() => setFiltersOpen((v) => !v)}
-              className={`inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[12px] font-semibold transition ${
-                filtersOpen || category ? "border-accent bg-accent/10 text-accent" : "border-brand-black/10 bg-white text-brand-black hover:bg-brand-offwhite"
+              onClick={() => setSearchOpen((v) => !v)}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition ${
+                searchOpen || debounced ? "border-[#7ACD5D] bg-[#7ACD5D]/[0.08] text-[#111111]" : "border-black/10 bg-white text-[#111111]/70 hover:text-[#111111]"
               }`}
-              aria-expanded={filtersOpen}
-              aria-label="Open filters"
+              aria-label={searchOpen ? "Close search" : "Search menu"}
+              aria-expanded={searchOpen}
             >
-              <SlidersHorizontal size={15} />
-              <span className="hidden sm:inline">Filter</span>
+              {searchOpen ? <X size={18} /> : <Search size={18} />}
             </button>
           </div>
 
-          <AnimatePresence>
-            {filtersOpen && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                className="overflow-hidden"
+          {searchOpen && (
+            <div className="pb-3">
+              <label className="relative block">
+                <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#111111]/35" />
+                <input
+                  ref={searchRef}
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search food..."
+                  className="h-11 w-full rounded-full border border-black/10 bg-[#FAFAF8] pl-10 pr-10 text-[14px] text-[#111111] outline-none transition placeholder:text-[#111111]/35 focus:border-[#7ACD5D] focus:bg-white"
+                  aria-label="Search the menu"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => { setSearch(""); setDebounced(""); }}
+                    className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#111111]/40 hover:bg-black/[0.04] hover:text-[#111111]"
+                    aria-label="Clear search"
+                  >
+                    <X size={15} />
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
+
+          <div className="-mx-4 overflow-x-auto px-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0">
+            <div className="flex min-w-max items-center gap-5 sm:gap-6">
+              <button
+                type="button"
+                onClick={() => onCategory("")}
+                className={`whitespace-nowrap border-b-2 pb-2 text-[14px] font-medium transition ${
+                  category === "" ? "border-[#7ACD5D] text-[#111111]" : "border-transparent text-[#111111]/55 hover:text-[#111111]"
+                }`}
               >
-                <div className="pt-3">
-                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-black/50">Category</p>
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onCategory("")}
-                      className={`rounded-full px-4 py-2 text-[12px] font-semibold transition ${
-                        category === "" ? "bg-accent text-white" : "bg-brand-offwhite text-brand-black hover:bg-brand-black/5"
-                      }`}
-                    >
-                      All
-                    </button>
-                    {categories.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onCategory(item.slug)}
-                        className={`rounded-full px-4 py-2 text-[12px] font-semibold transition ${
-                          category === item.slug ? "bg-accent text-white" : "bg-brand-offwhite text-brand-black hover:bg-brand-black/5"
-                        }`}
-                      >
-                        {item.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                All
+              </button>
+              {categories.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onCategory(item.slug)}
+                  className={`whitespace-nowrap border-b-2 pb-2 text-[14px] font-medium transition ${
+                    category === item.slug ? "border-[#7ACD5D] text-[#111111]" : "border-transparent text-[#111111]/55 hover:text-[#111111]"
+                  }`}
+                >
+                  {item.name}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 
-      {!hasFilters && <FeaturedBanner products={featured} />}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {!hasFilters && <FeaturedCarousel products={featured} />}
 
-      <CategoryRow categories={categories} active={category} onSelect={onCategory} />
-
-      {!hasFilters && (
-        <section id="signature" className="container-bijou scroll-mt-28 pt-10 sm:pt-12">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Our Signatures</p>
-            <h2 className="mt-1 font-display text-3xl tracking-[0.01em] text-brand-black sm:text-4xl">Signature Foods</h2>
-          </div>
-          {signatureProducts.length > 0 ? (
-            <div className="-mx-4 mt-5 flex gap-3 overflow-x-auto px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:grid sm:grid-cols-3 sm:gap-5 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-5">
-              {signatureProducts.map((product) => (
-                <div key={product.id} className="min-w-[58vw] snap-start sm:min-w-0">
-                  <CompactProductCard product={product} />
-                </div>
-              ))}
-            </div>
-          ) : !menuQuery.isLoading ? (
-            <p className="mt-4 text-sm text-brand-black/60">Signature dishes will appear here soon.</p>
-          ) : null}
-        </section>
-      )}
-
-      {showPopular && (
-        <section className="container-bijou pt-10 sm:pt-12">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-black/50">Popular picks</p>
-              <h2 className="mt-1 font-display text-3xl tracking-[0.01em] text-brand-black sm:text-4xl">Customer favourites</h2>
-            </div>
-            <Link href="/menu" onClick={(e) => { if (hasFilters) { e.preventDefault(); clearFilters(); } }} className="shrink-0 text-[12px] font-semibold text-brand-black/60 transition hover:text-accent">
-              View all
-            </Link>
-          </div>
-
-          <div className="-mx-4 mt-5 flex gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:grid sm:grid-cols-2 sm:gap-6 sm:overflow-visible sm:px-0 sm:pb-0 lg:grid-cols-4">
-            {popular.map((product) => (
-              <div key={product.id} className="min-w-[72vw] snap-start sm:min-w-0">
-                <CompactProductCard product={product} />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="container-bijou pt-10 sm:pt-12">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-brand-black/50">
-              {activeCategory ? activeCategory.name : hasFilters ? "Results" : "All items"}
-            </p>
-            <h2 className="mt-1 font-display text-3xl tracking-[0.01em] text-brand-black sm:text-4xl">
-              {activeCategory ? activeCategory.name : hasFilters ? "Search results" : "Browse the menu"}
-            </h2>
-          </div>
-          {hasFilters && (
-            <button type="button" onClick={clearFilters} className="text-[12px] font-semibold text-brand-black/60 transition hover:text-accent">
-              Clear filters
-            </button>
-          )}
-        </div>
-
-        {(categoriesQuery.isLoading || productsQuery.isLoading) && <div className="mt-8"><LoadingState message="Loading..." /></div>}
+        {(categoriesQuery.isLoading || productsQuery.isLoading) && (
+          <div className="py-12"><LoadingState message="Loading menu..." /></div>
+        )}
 
         {productsQuery.error && (
-          <div className="mt-8">
-            <ErrorState message="We could not load the menu. Please try again." onRetry={() => productsQuery.refetch()} />
+          <div className="py-12">
+            <ErrorState message="We couldn't load the menu. Please try again." onRetry={() => productsQuery.refetch()} />
           </div>
         )}
 
         {!productsQuery.isLoading && !productsQuery.error && products.length === 0 && (
-          <div className="mt-8 rounded-[1.75rem] border border-brand-black/10 bg-brand-offwhite p-8 text-center sm:p-12">
-            <p className="font-display text-3xl tracking-[0.01em] text-brand-black">No items found</p>
-            <p className="mt-2 text-sm text-brand-black/60">Try a different search or category.</p>
-            <button type="button" onClick={clearFilters} className="mt-5 rounded-full bg-brand-black px-6 py-3 text-sm font-semibold text-white transition hover:bg-accent">
-              Clear filters
+          <div className="py-16 text-center">
+            <p className="text-[18px] font-semibold text-[#111111]">No items found</p>
+            <p className="mt-2 text-[14px] text-[#111111]/55">Try a different search or category.</p>
+            <button type="button" onClick={clearFilters} className="mt-5 text-[14px] font-semibold text-[#5E9E45] underline underline-offset-4">
+              Clear search
             </button>
           </div>
         )}
 
-        {products.length > 0 && (
+        {!productsQuery.isLoading && !productsQuery.error && products.length > 0 && (
           <>
-            {(!activeCategory && drinkProducts.length > 0 && foodProducts.length > 0) ? (
-              <>
-                {mainPlateProducts.length > 0 && (
-                  <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-                    {mainPlateProducts.map((product) => (
-                      <CompactProductCard key={product.id} product={product} />
-                    ))}
+            {hasFilters ? (
+              <section className="pt-8 sm:pt-10">
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111]/40">
+                      {activeCategory ? activeCategory.name : "Results"}
+                    </p>
+                    <h2 className="mt-2 text-[24px] font-semibold tracking-[-0.02em] text-[#111111] sm:text-[28px]">
+                      {activeCategory ? activeCategory.name : `Results${debounced ? ` for "${debounced}"` : ""}`}
+                    </h2>
                   </div>
-                )}
-                {quickPlateProducts.length > 0 && (
-                  <>
-                    <div className="mt-10 sm:mt-12">
-                      <h3 className="font-display text-2xl tracking-[0.01em] text-brand-black sm:text-3xl">Quick Plates</h3>
-                    </div>
-                    <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-                      {quickPlateProducts.map((product) => (
-                        <CompactProductCard key={product.id} product={product} />
-                      ))}
-                    </div>
-                  </>
-                )}
-                <div className="mt-10 sm:mt-12">
-                  <h3 className="font-display text-2xl tracking-[0.01em] text-brand-black sm:text-3xl">Drinks</h3>
+                  <button type="button" onClick={clearFilters} className="shrink-0 text-[13px] font-medium text-[#111111]/55 underline underline-offset-4 hover:text-[#111111]">
+                    Clear
+                  </button>
                 </div>
-                <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-                  {drinkProducts.map((product) => (
-                    <CompactProductCard key={product.id} product={product} />
-                  ))}
+                <div className="mt-4 sm:hidden">
+                  {products.map((product) => <MenuProductRow key={product.id} product={product} />)}
                 </div>
-              </>
+                <div className="mt-5 hidden gap-x-6 gap-y-8 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+                  {products.map((product) => <MenuProductCard key={product.id} product={product} />)}
+                </div>
+              </section>
             ) : (
-              <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-                {products.map((product) => (
-                  <CompactProductCard key={product.id} product={product} />
+              <div className="pt-2 sm:pt-4">
+                {grouped.map((group) => (
+                  <section key={group.id} id={`category-${group.slug}`} className="scroll-mt-36 pt-8 sm:pt-10">
+                    <div className="flex items-end justify-between gap-4">
+                      <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-[#111111] sm:text-[28px]">{group.name}</h2>
+                      <span className="text-[13px] text-[#111111]/40">{group.products.length}</span>
+                    </div>
+                    <div className="mt-4 sm:hidden">
+                      {group.products.map((product) => <MenuProductRow key={product.id} product={product} />)}
+                    </div>
+                    <div className="mt-5 hidden gap-x-6 gap-y-8 sm:grid sm:grid-cols-2 lg:grid-cols-4">
+                      {group.products.map((product) => <MenuProductCard key={product.id} product={product} />)}
+                    </div>
+                  </section>
                 ))}
               </div>
             )}
           </>
         )}
-      </section>
+      </div>
     </div>
   );
 }

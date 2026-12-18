@@ -160,7 +160,7 @@ export function StorefrontNav() {
               {data?.user && (
                 <Link
                   href="/notifications"
-                  className={`relative inline-flex h-11 w-11 items-center justify-center rounded-full border transition ${iconBtn}`}
+                  className={`relative inline-flex h-11 w-11 items-center justify-center rounded-full transition ${onDarkHero ? "text-white hover:bg-white/10" : "text-[#080808] hover:bg-black/[0.04]"}`}
                   aria-label={`Notifications${unreadCount > 0 ? `, ${unreadCount} unread` : ""}`}
                 >
                   <Bell size={16} strokeWidth={1.8} />
@@ -183,23 +183,20 @@ export function StorefrontNav() {
               <button
                 type="button"
                 onClick={openCart}
-                className={`relative inline-flex h-11 select-none items-center gap-2 rounded-full px-5 text-[12px] font-semibold transition active:scale-[0.98] [touch-action:manipulation] ${cartBtn}`}
-                aria-label={`Open bag${count > 0 ? `, ${count} items` : ""}`}
+                className={`relative inline-flex h-10 w-10 select-none items-center justify-center rounded-full transition active:scale-[0.98] [touch-action:manipulation] ${onDarkHero ? "text-white hover:bg-white/10" : "text-[#080808] hover:bg-black/[0.04]"}`}
+                aria-label={`Open cart${count > 0 ? `, ${count} items` : ""}`}
               >
-                <ShoppingBag size={16} strokeWidth={1.8} />
-                <span className="hidden sm:inline">Bag</span>
-                <span
-                  className={`flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold ${
-                    count > 0 ? "bg-accent text-white" : onDarkHero ? "bg-brand-black/10 text-brand-black" : "bg-white/15 text-white"
-                  }`}
-                >
-                  {count}
-                </span>
+                <ShoppingBag size={20} strokeWidth={1.8} />
+                {count > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#668B53] px-1 text-[9px] font-bold text-white">
+                    {count > 9 ? "9+" : count}
+                  </span>
+                )}
               </button>
 
               <button
                 type="button"
-                className={`inline-flex h-11 w-11 select-none items-center justify-center rounded-full border transition active:scale-[0.97] [touch-action:manipulation] md:hidden ${iconBtn}`}
+                className={`inline-flex h-11 w-11 select-none items-center justify-center rounded-full transition active:scale-[0.97] [touch-action:manipulation] md:hidden ${onDarkHero ? "text-white hover:bg-white/10" : "text-[#080808] hover:bg-black/[0.04]"}`}
                 onClick={() => setOpen(true)}
                 aria-label="Open menu"
                 aria-expanded={open}

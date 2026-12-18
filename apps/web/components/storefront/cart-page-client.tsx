@@ -2,207 +2,288 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
-import { useCartStore, cartItemLineTotal, cartItemUnitTotal } from "@/stores/cart-store";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, MapPin, Menu, Minus, Plus, ShoppingBag, Store, Trash2, Truck, X } from "lucide-react";
+import { useCartStore, cartItemLineTotal } from "@/stores/cart-store";
 import { formatGhs } from "@/lib/format";
 import { images } from "@/lib/images";
-import { Reveal } from "./reveal";
 import { usePricingQuote } from "@/lib/use-pricing-quote";
+import { apiFetch } from "@/lib/api";
+
+type Fulfilment = "DELIVERY" | "PICKUP";
+type CheckoutDraft = {
+  fulfilment?: Fulfilment;
+  form?: { address?: string; area?: string; city?: string };
+  mapLocation?: { label?: string | null } | null;
+  [k: string]: unknown;
+};
+
+const DRAFT_KEY = "bijou-checkout-draft";
+
+function readDraft(): CheckoutDraft {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as CheckoutDraft) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDraft(patch: Partial<CheckoutDraft>) {
+  try {
+    const next = { ...readDraft(), ...patch };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(next));
+  } catch {}
+}
+
+function formatSelectionSummary(selections: { groupName: string; optionLabel: string }[]) {
+  return selections.map((s) => `${s.groupName}: ${s.optionLabel}`).join(" ? ");
+}
 
 export function CartPageClient() {
+  const router = useRouter();
   const items = useCartStore((s) => s.items);
   const removeItem = useCartStore((s) => s.removeItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const clear = useCartStore((s) => s.clear);
   const localSubtotal = items.reduce((sum, item) => sum + cartItemLineTotal(item), 0);
   const { quote, byKey } = usePricingQuote(items);
-  const subtotal = quote?.totalPesewas ?? localSubtotal;
+  const subtotal = quote?.subtotalPesewas ?? localSubtotal;
   const discountTotal = quote?.discountTotalPesewas ?? 0;
+  const total = quote?.totalPesewas ?? localSubtotal;
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
 
-  return (
-    <div className="container-bijou pb-16 pt-8 sm:pt-12">
-      <Reveal>
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="eyebrow">
-              
-              Your bag
-            </p>
-            <h1 className="display-xl mt-4 text-balance text-ink">
-              Ready when <span className="italic-accent">you are.</span>
-            </h1>
-            <p className="mt-4 max-w-lg text-[15px] leading-7 text-espresso/70">
-              {items.length > 0
-                ? `${count} ${count === 1 ? "item" : "items"}`
-                : "Your bag is empty."}
-            </p>
-          </div>
-          <Link href="/menu" className="link-underline shrink-0">
-            Keep exploring <ArrowUpRight size={14} />
-          </Link>
-        </div>
-      </Reveal>
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [fulfilment, setFulfilment] = useState<Fulfilment>("DELIVERY");
+  const [deliveryFeePesewas, setDeliveryFeePesewas] = useState<number>(0);
+  const [locationLabel, setLocationLabel] = useState<string>("");
 
-      {items.length === 0 ? (
-        <Reveal className="mt-10">
-          <div className="surface grid overflow-hidden p-3 sm:p-4 lg:grid-cols-[0.8fr_1.2fr]">
-            <div className="relative min-h-[260px] overflow-hidden rounded-[1.6rem] bg-sand sm:min-h-[340px] sm:rounded-[1.9rem]">
-              <Image src={images.croissant} alt="Fresh pastries at BIJOU" fill sizes="(max-width: 1024px) 100vw, 38vw" className="object-cover" />
-              <div className="absolute inset-0 bg-gradient-to-t from-forest-deep/45 to-transparent" />
-            </div>
-            <div className="flex flex-col justify-center px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-leaf-pale text-forest">
-                <ShoppingBag size={20} strokeWidth={1.7} />
-              </span>
-              <h2 className="display-md mt-5 text-ink">Your bag is empty.</h2>
-              <p className="mt-3 max-w-md text-sm leading-7 text-espresso/70">
-                Browse the menu and add something you love.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link href="/menu" className="inline-flex items-center gap-2 rounded-full bg-forest px-6 py-3 text-sm font-semibold text-cream-light transition hover:bg-forest-deep">
-                  Explore the menu <ArrowRight size={15} />
-                </Link>
-                <Link href="/#visit" className="inline-flex items-center gap-2 rounded-full border border-line px-6 py-3 text-sm font-semibold text-ink transition hover:bg-cream">
-                  Visit us
-                </Link>
-              </div>
-            </div>
+  useEffect(() => {
+    const draft = readDraft();
+    if (draft.fulfilment === "DELIVERY" || draft.fulfilment === "PICKUP") setFulfilment(draft.fulfilment);
+    const label =
+      (typeof draft.mapLocation?.label === "string" && draft.mapLocation.label) ||
+      [draft.form?.area, draft.form?.city].filter(Boolean).join(", ") ||
+      draft.form?.address ||
+      "";
+    setLocationLabel(label);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    apiFetch<any>("/settings/public")
+      .then((d) => {
+        if (!mounted) return;
+        const fee = d?.settings?.delivery?.baseFeePesewas ?? d?.delivery?.baseFeePesewas ?? d?.data?.settings?.delivery?.baseFeePesewas ?? 0;
+        if (typeof fee === "number" && Number.isFinite(fee)) setDeliveryFeePesewas(Math.max(0, Math.round(fee)));
+      })
+      .catch(() => {});
+    return () => { mounted = false; };
+  }, []);
+
+  const deliveryPriceLabel = deliveryFeePesewas > 0 ? formatGhs(deliveryFeePesewas) : "Calculated at checkout";
+
+  function openSheet() {
+    const draft = readDraft();
+    if (draft.fulfilment === "DELIVERY" || draft.fulfilment === "PICKUP") setFulfilment(draft.fulfilment);
+    const label =
+      (typeof draft.mapLocation?.label === "string" && draft.mapLocation.label) ||
+      [draft.form?.area, draft.form?.city].filter(Boolean).join(", ") ||
+      draft.form?.address ||
+      "";
+    setLocationLabel(label);
+    setSheetOpen(true);
+  }
+
+  function proceed() {
+    writeDraft({ fulfilment });
+    setSheetOpen(false);
+    router.push("/checkout");
+  }
+
+  return (
+    <div className="w-full overflow-x-hidden bg-white text-[#080808]">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-[220px] pt-2 sm:px-6">
+        {/* Top nav */}
+        <div className="flex items-center justify-between gap-4 py-2">
+          <button type="button" onClick={() => router.back()} className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#080808] transition hover:bg-black/[0.04]" aria-label="Back">
+            <ChevronLeft size={22} />
+          </button>
+          <div className="flex items-center gap-2">
+            <Link href="/cart" className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-[#080808]" aria-label="Cart">
+              <ShoppingBag size={20} />
+              {count > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#668B53] px-1 text-[9px] font-bold text-white">{count}</span>}
+            </Link>
+            <Link href="/menu" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[#080808] transition hover:bg-black/[0.04]" aria-label="Menu">
+              <Menu size={20} />
+            </Link>
           </div>
-        </Reveal>
-      ) : (
-        <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
-          <div className="space-y-3">
-            {items.map((item, index) => (
-              <Reveal key={item.key} delay={index * 0.04}>
-                <article className="flex gap-3 rounded-[1.5rem] border border-line bg-paper p-3 shadow-[0_1px_2px_rgba(23,20,17,0.02)] sm:gap-4 sm:rounded-[1.75rem] sm:p-4">
-                  <Link href={`/menu/${item.slug}`} className="relative h-28 w-24 shrink-0 overflow-hidden rounded-[1.1rem] bg-sand sm:h-32 sm:w-28">
-                    <Image src={item.image || images.latte} alt={item.name} fill sizes="112px" className="object-cover" />
-                  </Link>
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link href={`/menu/${item.slug}`} className="font-display text-xl leading-tight text-ink transition hover:text-forest sm:text-2xl">
-                          {item.name}
-                        </Link>
-                        <p className="mt-1 text-[11px] text-espresso/55">{formatGhs(cartItemUnitTotal(item))} each</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(item.key)}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-espresso/40 transition hover:bg-red-50 hover:text-red-600"
-                        aria-label={`Remove ${item.name}`}
-                      >
-                        <Trash2 size={15} />
+        </div>
+
+        {/* Heading */}
+        <div className="mt-4 flex items-center justify-between gap-4">
+          <h1 className="text-[2rem] font-semibold tracking-[-0.02em] text-[#080808] sm:text-[2.2rem]">My Cart</h1>
+          {items.length > 0 && (
+            <button type="button" onClick={() => { if (window.confirm("Clear all items from your cart?")) clear(); }} className="text-[14px] font-medium text-[#D93A2B]">
+              Clear All
+            </button>
+          )}
+        </div>
+
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center py-16 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#F5F5F2] text-[#080808]/45">
+              <ShoppingBag size={22} />
+            </div>
+            <h2 className="mt-5 text-[20px] font-semibold text-[#080808]">Your cart is empty</h2>
+            <p className="mt-2 max-w-xs text-[14px] leading-6 text-[#080808]/55">Add something you love from the menu.</p>
+            <Link href="/menu" className="mt-6 inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#080808] px-6 text-[14px] font-semibold text-white">
+              Browse menu
+            </Link>
+          </div>
+        ) : (
+          <div className="mt-6">
+            <div>
+              {items.map((item) => {
+                const q = byKey.get(item.key);
+                const line = q?.lineTotalPesewas ?? cartItemLineTotal(item);
+                const original = q ? q.unitPricePesewas * q.quantity : cartItemLineTotal(item);
+                const discounted = q ? q.discountPesewas > 0 : false;
+                const summary = formatSelectionSummary(item.selections);
+                return (
+                  <article key={item.key} className="flex items-start gap-4 border-b border-black/[0.08] py-5 last:border-b-0">
+                    <div className="relative shrink-0">
+                      <Link href={`/menu/${item.slug}`} className="relative block h-[96px] w-[96px] overflow-hidden rounded-lg bg-[#F5F5F2]">
+                        <Image src={item.image || images.latte} alt={item.name} fill sizes="96px" className="object-cover" />
+                      </Link>
+                      <button type="button" onClick={() => removeItem(item.key)} className="absolute -left-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#D93A2B] shadow-[0_1px_3px_rgba(0,0,0,0.12)]" aria-label={`Remove ${item.name}`}>
+                        <Trash2 size={13} />
                       </button>
                     </div>
 
-                    {item.selections.length > 0 && (
-                      <p className="mt-1.5 line-clamp-2 text-[11px] leading-5 text-espresso/55">
-                        {item.selections.map((selection) => `${selection.groupName}: ${selection.optionLabel}`).join(" · ")}
-                      </p>
-                    )}
-                    {item.specialInstructions && (
-                      <p className="mt-1 line-clamp-1 text-[11px] leading-5 text-espresso/45">Note: {item.specialInstructions}</p>
-                    )}
-
-                    <div className="mt-auto flex items-center justify-between gap-3 pt-3">
-                      <div className="inline-flex items-center rounded-full border border-line bg-cream/50 p-0.5">
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.key, item.quantity - 1)}
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-ink transition hover:bg-paper"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus size={13} />
-                        </button>
-                        <span className="w-8 text-center text-xs font-semibold" aria-live="polite">{item.quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(item.key, item.quantity + 1)}
-                          className="flex h-8 w-8 items-center justify-center rounded-full text-ink transition hover:bg-paper"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus size={13} />
-                        </button>
+                    <div className="min-w-0 flex-1 pt-0.5">
+                      <Link href={`/menu/${item.slug}`} className="block text-[15px] font-semibold leading-5 text-[#080808]">{item.name}</Link>
+                      {summary && <p className="mt-1 text-[12px] leading-5 text-[#080808]/45">{summary}</p>}
+                      {item.specialInstructions && <p className="mt-0.5 text-[12px] leading-5 text-[#080808]/40">Note: {item.specialInstructions}</p>}
+                      <div className="mt-3">
+                        {discounted && <span className="mr-2 text-[12px] text-[#080808]/35 line-through">{formatGhs(original)}</span>}
+                        <span className="inline-flex rounded-md bg-[#FBEAE8] px-2.5 py-1 text-[13px] font-semibold text-[#D93A2B]">{formatGhs(line)}</span>
                       </div>
-                      {(() => {
-                        const q = byKey.get(item.key);
-                        const line = q?.lineTotalPesewas ?? cartItemLineTotal(item);
-                        const original = q ? q.unitPricePesewas * q.quantity : cartItemLineTotal(item);
-                        const discounted = q ? q.discountPesewas > 0 : false;
-                        return (
-                          <p className="text-right font-display text-xl text-forest">
-                            {discounted && <span className="mr-1.5 text-[11px] font-normal text-espresso/45 line-through">{formatGhs(original)}</span>}
-                            {formatGhs(line)}
-                          </p>
-                        );
-                      })()}
                     </div>
-                  </div>
-                </article>
-              </Reveal>
-            ))}
 
-            <div className="pt-2">
-              <Link href="/menu" className="link-underline !text-[11px] !uppercase !tracking-[0.16em]">
-                Add something else <Plus size={13} />
-              </Link>
+                    <div className="flex shrink-0 flex-row items-center gap-2 pt-1">
+                      <button type="button" onClick={() => updateQuantity(item.key, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#58B84A] text-white transition hover:bg-[#4aa83d]" aria-label="Decrease quantity">
+                        <Minus size={15} strokeWidth={2.4} />
+                      </button>
+                      <span className="min-w-[18px] text-center text-[15px] font-medium leading-none text-[#080808]" aria-live="polite">{item.quantity}</span>
+                      <button type="button" onClick={() => updateQuantity(item.key, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#58B84A] text-white transition hover:bg-[#4aa83d]" aria-label="Increase quantity">
+                        <Plus size={15} strokeWidth={2.4} />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            <div className="mt-6">
+              <Link href="/menu" className="text-[14px] font-medium text-[#668B53] underline-offset-4 hover:underline">Add more items</Link>
             </div>
           </div>
+        )}
+      </div>
 
-          <aside className="lg:sticky lg:top-28">
-            <div className="surface p-6 sm:p-7">
-              <p className="eyebrow">
-                
-                Order summary
-              </p>
-              <h2 className="mt-3 font-display text-3xl text-ink">Your total</h2>
-
-              <div className="mt-6 space-y-3 text-sm">
-                {discountTotal > 0 && (
-                  <div className="flex items-center justify-between text-accent">
-                    <span>Discount</span>
-                    <span>-{formatGhs(discountTotal)}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-espresso/65">Subtotal</span>
-                  <span className="font-semibold text-ink">{formatGhs(quote?.subtotalPesewas ?? localSubtotal)}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-espresso/65">Delivery</span>
-                  <span className="text-[12px] text-espresso/45">Calculated at checkout</span>
-                </div>
-                <div className="flex items-center justify-between border-t border-line pt-4">
-                  <span className="font-display text-xl text-ink">Total</span>
-                  <span className="font-display text-2xl text-forest">{formatGhs(subtotal)}</span>
-                </div>
+      {/* Fixed bottom summary */}
+      {items.length > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[24px] border-t border-black/[0.08] bg-white">
+          <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-4 sm:px-6">
+            <div className="space-y-2 text-[15px]">
+              <div className="flex items-center justify-between">
+                <span className="text-[#080808]/80">SubTotal</span>
+                <span className="font-medium text-[#080808]">{formatGhs(subtotal)}</span>
               </div>
-
-              <p className="mt-4 text-[11px] leading-5 text-espresso/45">
-                Final totals, delivery fees, and availability are validated by the backend during checkout.
-              </p>
-
-              <Link
-                href="/checkout"
-                className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-forest px-6 py-3.5 text-sm font-semibold text-cream-light transition hover:bg-forest-deep"
-              >
-                Proceed to checkout <ArrowRight size={15} />
-              </Link>
-              <Link href="/menu" className="mt-2 flex w-full items-center justify-center rounded-full border border-line px-6 py-3 text-sm font-semibold text-ink transition hover:bg-cream">
-                Continue shopping
-              </Link>
-
-              <div className="mt-6 flex items-center gap-3 rounded-2xl bg-cream/50 p-4">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-paper text-forest">
-                  <ShoppingBag size={15} />
-                </span>
-                <p className="text-[11px] leading-5 text-espresso/60">
-                  Delivery and pickup options are selected at checkout.
-                </p>
+              {discountTotal > 0 && (
+                <div className="flex items-center justify-between text-[14px]">
+                  <span className="text-[#668B53]">Discount</span>
+                  <span className="text-[#668B53]">-{formatGhs(discountTotal)}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[#080808]">Total</span>
+                <span className="text-[18px] font-semibold text-[#080808]">{formatGhs(total)}</span>
               </div>
             </div>
-          </aside>
+            <button type="button" onClick={openSheet} className="mt-4 inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[#668B53] px-6 text-[15px] font-semibold text-white transition hover:bg-[#567545]">
+              Proceed to checkout
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Fulfilment selection bottom sheet */}
+      {sheetOpen && (
+        <div className="fixed inset-0 z-[80]">
+          <button type="button" aria-label="Close" className="absolute inset-0 bg-black/35" onClick={() => setSheetOpen(false)} />
+          <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-2xl rounded-t-[24px] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 shadow-[0_-20px_60px_rgba(0,0,0,0.16)] sm:px-6">
+            <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-black/10" />
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-[#080808]">Select delivery option</h2>
+                <p className="mt-1 text-[13px] text-[#080808]/45">Choose how you want to receive your order.</p>
+              </div>
+              <button type="button" onClick={() => setSheetOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F5F5F2] text-[#080808]/70" aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <div className="rounded-2xl bg-[#FAFAF8] px-4 py-3">
+                <div className="flex items-start gap-3">
+                  <MapPin size={16} className="mt-0.5 shrink-0 text-[#668B53]" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#080808]/40">Delivery location</p>
+                    <p className="mt-1 text-[14px] text-[#080808]">{locationLabel || "Set your location at checkout"}</p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-start gap-3 border-t border-black/[0.06] pt-3">
+                  <Store size={16} className="mt-0.5 shrink-0 text-[#668B53]" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#080808]/40">Service branch</p>
+                    <p className="mt-1 text-[14px] text-[#080808]">Bijou Caffe, Kumasi</p>
+                  </div>
+                </div>
+              </div>
+
+              <button type="button" onClick={() => setFulfilment("DELIVERY")} className={`flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-left transition ${fulfilment === "DELIVERY" ? "border-[#668B53] bg-[#F3F7F1]" : "border-black/10 bg-white"}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${fulfilment === "DELIVERY" ? "bg-[#668B53]/12 text-[#4E6E3E]" : "bg-[#F5F5F2] text-[#080808]/60"}`}><Truck size={18} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-[#080808]">Delivery</span>
+                  <span className="mt-0.5 block text-[12px] text-[#080808]/50">Delivered to your location</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-[14px] font-semibold text-[#080808]">{deliveryPriceLabel}</span>
+                  <span className={`mt-2 ml-auto flex h-5 w-5 items-center justify-center rounded-full border ${fulfilment === "DELIVERY" ? "border-[#668B53] bg-[#668B53]" : "border-black/20 bg-white"}`}>{fulfilment === "DELIVERY" && <span className="h-2 w-2 rounded-full bg-white" />}</span>
+                </span>
+              </button>
+
+              <button type="button" onClick={() => setFulfilment("PICKUP")} className={`flex w-full items-center gap-4 rounded-2xl border px-4 py-4 text-left transition ${fulfilment === "PICKUP" ? "border-[#668B53] bg-[#F3F7F1]" : "border-black/10 bg-white"}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${fulfilment === "PICKUP" ? "bg-[#668B53]/12 text-[#4E6E3E]" : "bg-[#F5F5F2] text-[#080808]/60"}`}><Store size={18} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-[#080808]">Pickup</span>
+                  <span className="mt-0.5 block text-[12px] text-[#080808]/50">Collect from Bijou Caffe</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="block text-[14px] font-semibold text-[#080808]">Free</span>
+                  <span className={`mt-2 ml-auto flex h-5 w-5 items-center justify-center rounded-full border ${fulfilment === "PICKUP" ? "border-[#668B53] bg-[#668B53]" : "border-black/20 bg-white"}`}>{fulfilment === "PICKUP" && <span className="h-2 w-2 rounded-full bg-white" />}</span>
+                </span>
+              </button>
+            </div>
+
+            <button type="button" onClick={proceed} className="mt-5 inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[#668B53] px-6 text-[15px] font-semibold text-white transition hover:bg-[#567545]">
+              Proceed
+            </button>
+          </div>
         </div>
       )}
     </div>
