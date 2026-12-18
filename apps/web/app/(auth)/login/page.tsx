@@ -1,40 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
-
-import { CustomerAuthLayout } from "@/components/layout/customer-auth-layout";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { useToast } from "@/components/ui/toast";
 import { dashboardForRole, safeNextPath } from "@/lib/staff-auth";
 
-declare global { interface Window { google?: any; } }
-
 export default function LoginPage() {
-  const router = useRouter();
   const { push } = useToast();
-  const [step, setStep] = useState<"phone" | "otp" | "email">("phone");
+  const [step, setStep] = useState<"phone" | "otp">("phone");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [resendIn, setResendIn] = useState(0);
-  const [googleReady, setGoogleReady] = useState(false);
-  const googleBtnRef = useRef<HTMLDivElement | null>(null);
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const [nextPath, setNextPath] = useState<string | null>(null);
   const nextPathRef = useRef<string | null>(null);
   const pushRef = useRef(push);
 
   useEffect(() => { pushRef.current = push; }, [push]);
   useEffect(() => {
-    const n = safeNextPath(new URLSearchParams(window.location.search).get("next"));
-    setNextPath(n); nextPathRef.current = n;
+    nextPathRef.current = safeNextPath(new URLSearchParams(window.location.search).get("next"));
   }, []);
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -42,136 +28,126 @@ export default function LoginPage() {
     return () => window.clearTimeout(t);
   }, [resendIn]);
 
-  useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return;
-    let cancelled = false;
-    function handleGoogleCredential(response: any) {
-      const credential = response?.credential;
-      if (!credential || cancelled) return;
-      setError(null); setLoading(true);
-      apiFetch<{ user: { role: string } }>("/auth/google", { method: "POST", body: JSON.stringify({ credential }) })
-        .then((data) => {
-          if (cancelled) return;
-          pushRef.current("Signed in successfully", "success");
-          const role = data.user.role;
-          const dest = nextPathRef.current;
-          const target = role === "CUSTOMER" ? (dest || "/account") : dashboardForRole(role);
-          window.location.assign(target);
-        })
-        .catch((err) => { if (!cancelled) setError(err instanceof ApiClientError ? err.message : "Google sign-in failed"); })
-        .finally(() => { if (!cancelled) setLoading(false); });
-    }
-    function initGoogle() {
-      if (cancelled || !window.google?.accounts?.id || !googleBtnRef.current) return;
-      try {
-        window.google.accounts.id.initialize({ client_id: googleClientId, callback: handleGoogleCredential, auto_select: false, cancel_on_tap_outside: true });
-        googleBtnRef.current.innerHTML = "";
-        const btnWidth = Math.min(340, Math.floor((googleBtnRef.current.parentElement?.clientWidth || 340)));
-        window.google.accounts.id.renderButton(googleBtnRef.current, { theme: "outline", size: "large", shape: "pill", width: btnWidth, text: "continue_with" });
-        setGoogleReady(true);
-      } catch { setGoogleReady(false); }
-    }
-    const existing = document.querySelector('script[data-google-gsi="true"]') as HTMLScriptElement | null;
-    if (existing) {
-      if (window.google?.accounts?.id) initGoogle(); else existing.addEventListener("load", initGoogle);
-      return () => { cancelled = true; existing.removeEventListener("load", initGoogle); };
-    }
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client"; script.async = true; script.defer = true; script.dataset.googleGsi = "true"; script.onload = initGoogle;
-    document.head.appendChild(script);
-    return () => { cancelled = true; script.onload = null; };
-  }, [googleClientId]);
+  function goToCustomer(_target: string | null, role: string) {
+    const dest = role === "CUSTOMER" ? "/" : dashboardForRole(role);
+    window.location.assign(dest);
+  }
 
-  async function requestOtp(e: React.FormEvent) {
-    e.preventDefault(); setError(null); setLoading(true);
+  async function requestOtpFlow() {
+    const data = await apiFetch<{ message: string; resendAfterSeconds?: number }>("/auth/phone/request-otp", {
+      method: "POST",
+      body: JSON.stringify({ phone }),
+    });
+    setStep("otp");
+    setResendIn(data.resendAfterSeconds ?? 60);
+    push("Verification code sent", "success");
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
     try {
-      const data = await apiFetch<{ message: string; resendAfterSeconds?: number }>("/auth/phone/request-otp", { method: "POST", body: JSON.stringify({ phone }) });
-      setStep("otp"); setResendIn(data.resendAfterSeconds ?? 60);
-      push("Verification code sent", "success");
-    } catch (err) { setError(err instanceof ApiClientError ? err.message : "Could not send code"); }
-    finally { setLoading(false); }
+      // Temporary bypass: when SMS provider is not configured, backend allows direct phone sign-in.
+      // Once provider is configured (SMS_PROVIDER != none and bypass disabled), this returns an error and we fall back to OTP.
+      try {
+        const data = await apiFetch<{ user: { role: string } }>("/auth/phone/continue", {
+          method: "POST",
+          body: JSON.stringify({ phone }),
+        });
+        push("Welcome to Bijou Caffe", "success");
+        goToCustomer(nextPathRef.current, data.user.role);
+        return;
+      } catch (err) {
+        const msg = err instanceof ApiClientError ? err.message : "";
+        const shouldFallbackToOtp = err instanceof ApiClientError && (err.status === 400 || err.status === 403) && /otp|verification/i.test(msg);
+        if (!shouldFallbackToOtp) throw err;
+      }
+
+      await requestOtpFlow();
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Could not continue. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function verifyOtp(e: React.FormEvent) {
-    e.preventDefault(); setError(null); setLoading(true);
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
     try {
-      const data = await apiFetch<{ user: { role: string } }>("/auth/phone/verify-otp", { method: "POST", body: JSON.stringify({ phone, code }) });
+      const data = await apiFetch<{ user: { role: string } }>("/auth/phone/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ phone, code }),
+      });
       push("Welcome to Bijou Caffe", "success");
-      const role = data.user.role;
-      const target = role === "CUSTOMER" ? (nextPath || "/account") : dashboardForRole(role);
-      window.location.assign(target);
-    } catch (err) { setError(err instanceof ApiClientError ? err.message : "Verification failed"); }
-    finally { setLoading(false); }
+      goToCustomer(nextPathRef.current, data.user.role);
+    } catch (err) {
+      setError(err instanceof ApiClientError ? err.message : "Verification failed");
+    } finally {
+      setLoading(false);
+    }
   }
-
-  async function onEmailSubmit(event: React.FormEvent) {
-    event.preventDefault(); setError(null); setLoading(true);
-    try {
-      const data = await apiFetch<{ user: { role: string } }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) });
-      push("Signed in successfully", "success");
-      const role = data.user.role;
-      const target = role === "CUSTOMER" ? (nextPath || "/account") : dashboardForRole(role);
-      window.location.assign(target);
-    } catch (err) { setError(err instanceof ApiClientError ? err.message : "Login failed"); }
-    finally { setLoading(false); }
-  }
-
-  const fieldClass = "!rounded-xl border-brand-black/10 !bg-[#FAFAFA] focus:!border-accent/40 focus:!ring-accent/10";
 
   return (
-    <CustomerAuthLayout
-      eyebrow={step === "otp" ? "Verify your number" : "Welcome to Bijou"}
-      title={step === "otp" ? "Enter your code." : "Sign in with your phone."}
-    >
-      {step === "phone" && (
-        <form className="space-y-4" onSubmit={requestOtp}>
-          <Input label="Phone number" name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" placeholder="e.g. 050 000 0000" className={fieldClass} />
-          <p className="text-[12px] leading-5 text-brand-black/50">We?ll send a one-time code by SMS. No password needed.</p>
-          {error && <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</div>}
-          <Button type="submit" size="lg" className="w-full !rounded-xl !bg-brand-black text-white !shadow-[0_16px_36px_-18px_rgba(8,8,8,0.45)] hover:!bg-accent" disabled={loading}>{loading ? "Sending code..." : "Continue"}</Button>
-        </form>
-      )}
+    <main className="relative flex min-h-svh items-center justify-center px-4 py-8 sm:px-6" style={{ minHeight: "100svh" }}>
+      <Image src="/media/Discover%20the%20best%20of%20Bijou%20with%20our%20top%203%20signature%20meals!Diamonds%20on%20your%20plate.Call%200530542266.jpg" alt="" fill priority className="object-cover object-center" sizes="100vw" />
+      <div className="absolute inset-0 bg-black/45" />
 
-      {step === "otp" && (
-        <form className="space-y-4" onSubmit={verifyOtp}>
-          <p className="text-sm text-brand-black/65">Code sent to <span className="font-semibold text-brand-black">{phone}</span></p>
-          <Input label="Verification code" name="code" type="text" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0,6))} required autoComplete="one-time-code" placeholder="6-digit code" className={fieldClass} />
-          {error && <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</div>}
-          <Button type="submit" size="lg" className="w-full !rounded-xl !bg-brand-black text-white !shadow-[0_16px_36px_-18px_rgba(8,8,8,0.45)] hover:!bg-accent" disabled={loading || code.length !== 6}>{loading ? "Verifying..." : "Verify & continue"}</Button>
-          <div className="flex items-center justify-between gap-3 text-[12px]">
-            <button type="button" onClick={() => { setStep("phone"); setCode(""); setError(null); }} className="font-semibold text-brand-black/55 hover:text-accent">Change number</button>
-            <button type="button" disabled={resendIn > 0 || loading} onClick={(e) => void requestOtp(e as any)} className="font-semibold text-accent hover:text-accent-deep disabled:text-brand-black/35 disabled:cursor-not-allowed">{resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}</button>
-          </div>
-        </form>
-      )}
-
-      {step === "email" && (
-        <form className="space-y-3.5" onSubmit={onEmailSubmit}>
-          <Input label="Email" name="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} required autoComplete="email" placeholder="you@example.com" className={fieldClass} />
-          <div className="space-y-2">
-            <Input label="Password" name="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required autoComplete="current-password" placeholder="Enter your password" className={fieldClass} />
-            <div className="flex justify-end"><Link href="/forgot-password" className="text-[12px] font-semibold text-accent transition hover:text-accent-deep">Forgot password?</Link></div>
-          </div>
-          {error && <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</div>}
-          <Button type="submit" size="lg" className="w-full !rounded-xl !bg-brand-black text-white !shadow-[0_16px_36px_-18px_rgba(8,8,8,0.45)] hover:!bg-accent" disabled={loading}>{loading ? "Signing in..." : "Sign In"}</Button>
-          <button type="button" onClick={() => { setStep("phone"); setError(null); }} className="w-full text-center text-[12px] font-semibold text-brand-black/55 hover:text-accent">Use phone number instead</button>
-        </form>
-      )}
-
-      {googleClientId && step !== "otp" && (
-        <>
-          <div className="my-4 flex items-center gap-3"><div className="h-px flex-1 bg-brand-black/10" /><span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Or</span><div className="h-px flex-1 bg-brand-black/10" /></div>
-          <div className="flex justify-center overflow-hidden"><div ref={googleBtnRef} className="min-h-[44px] max-w-full" /></div>
-          {!googleReady && <p className="mt-2 text-center text-xs text-muted">Loading Google sign-in...</p>}
-        </>
-      )}
-
-      {step === "phone" && (
-        <div className="mt-4 space-y-2 text-center">
-          <button type="button" onClick={() => { setStep("email"); setError(null); }} className="text-sm font-semibold text-brand-black/60 hover:text-accent">Sign in with email instead</button>
-          <p className="text-[12px] text-brand-black/40">Staff member? <Link href="/staff-login" className="font-semibold text-brand-black/60 hover:text-accent">Choose your workspace</Link></p>
+      <div className="relative z-10 w-full max-w-[400px] rounded-[24px] bg-white px-6 py-7 shadow-[0_12px_40px_rgba(0,0,0,0.18)] sm:px-7 sm:py-8">
+        <div className="flex flex-col items-center text-center">
+          <Image src="/assets/bjlogoblack.png" alt="Bijou Caffe" width={132} height={132} priority className="h-[84px] w-[84px] object-contain sm:h-[96px] sm:w-[96px]" />
+          {step === "otp" && (
+            <h1 className="mt-4 font-display text-[1.75rem] leading-[1.05] tracking-[0.01em] text-[#080808] sm:text-[1.9rem]">
+              Verify your code
+            </h1>
+          )}
+          <p className="mt-2 max-w-[280px] text-[14px] leading-6 text-[#35200F]/70">
+            {step === "phone" ? "Enter your phone number to sign in." : `Enter the 6-digit code sent to ${phone}.`}
+          </p>
         </div>
-      )}
-    </CustomerAuthLayout>
+
+        {step === "phone" ? (
+          <form className="mt-5 space-y-3.5" onSubmit={onSubmit}>
+            <div>
+              <label htmlFor="phone" className="block text-[12px] font-medium text-[#35200F]/75">Phone number</label>
+              <div className="mt-2 flex items-stretch overflow-hidden rounded-xl border border-black/10 bg-[#FAFAFA] focus-within:border-[#7ACD5D] focus-within:ring-2 focus-within:ring-[#7ACD5D]/15">
+                <div className="flex items-center border-r border-black/10 px-4 text-[14px] font-medium text-[#080808]">+233</div>
+                <input id="phone" name="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required autoComplete="tel" placeholder="XX XXX XXXX" className="min-w-0 flex-1 bg-transparent px-4 py-3.5 text-[15px] text-[#080808] placeholder:text-[#35200F]/30 outline-none" />
+              </div>
+            </div>
+            {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
+            <button type="submit" disabled={loading || !phone.trim()} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#7ACD5D] px-5 py-3 text-[15px] font-semibold text-[#080808] transition hover:bg-[#8AD96E] disabled:cursor-not-allowed disabled:opacity-55">
+              {loading ? "Continuing..." : "Continue"}
+            </button>
+
+            <p className="text-center text-[13px] text-[#35200F]/60">
+              Don&apos;t have an account?{" "}
+              <Link href="/register" className="font-semibold text-[#080808] underline-offset-4 hover:underline">
+                Sign up
+              </Link>
+            </p>
+          </form>
+        ) : (
+          <form className="mt-5 space-y-3.5" onSubmit={verifyOtp}>
+            <div>
+              <label htmlFor="code" className="block text-[12px] font-medium text-[#35200F]/75">Verification code</label>
+              <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required placeholder="000000" className="mt-2 w-full rounded-xl border border-black/10 bg-[#FAFAFA] px-4 py-3.5 text-[15px] tracking-[0.24em] text-[#080808] placeholder:text-[#35200F]/30 outline-none transition focus:border-[#7ACD5D] focus:ring-2 focus:ring-[#7ACD5D]/15" />
+            </div>
+            {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{error}</p>}
+            <button type="submit" disabled={loading || code.length !== 6} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#7ACD5D] px-5 py-3 text-[15px] font-semibold text-[#080808] transition hover:bg-[#8AD96E] disabled:cursor-not-allowed disabled:opacity-55">
+              {loading ? "Verifying..." : "Continue"}
+            </button>
+            <div className="flex items-center justify-between gap-4 text-[12px]">
+              <button type="button" onClick={() => { setStep("phone"); setCode(""); setError(null); }} className="text-[#35200F]/60 transition hover:text-[#080808]">Change number</button>
+              <button type="button" disabled={resendIn > 0 || loading} onClick={() => { setError(null); setLoading(true); requestOtpFlow().catch((err) => setError(err instanceof ApiClientError ? err.message : "Could not resend code")).finally(() => setLoading(false)); }} className="font-medium text-[#4f8a3a] transition hover:text-[#3f7030] disabled:cursor-not-allowed disabled:text-[#35200F]/35">
+                {resendIn > 0 ? `Resend in ${resendIn}s` : "Resend code"}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </main>
   );
 }

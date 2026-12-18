@@ -15,6 +15,9 @@
   --paper: #ffffff;
   --line: rgba(8, 8, 8, 0.1);
   --line-light: rgba(255, 255, 255, 0.14);
+  --font-display: var(--font-body);
+  --font-accent: var(--font-body);
+  --font-manrope: var(--font-body);
 }
 
 * {
@@ -27,13 +30,14 @@ html {
   scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
   background: #080808;
+  font-size: 15px;
 }
 
 body {
   min-height: 100%;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-body), "Sora", system-ui, sans-serif;
+  font-family: var(--font-body), "Montserrat", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -86,9 +90,9 @@ nav button {
   h2,
   h3,
   h4 {
-    font-family: var(--font-display), "Bebas Neue", Impact, sans-serif;
-    font-weight: 400;
-    letter-spacing: 0.01em;
+    font-family: var(--font-body), "Montserrat", sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -111,7 +115,7 @@ nav button {
     --admin-border: #d6d6d6;
     --admin-surface: #ffffff;
     color: var(--admin-text);
-    font-family: var(--font-manrope), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-body), "Montserrat", ui-sans-serif, system-ui, -apple-system, sans-serif;
   }
   .admin-theme h1, .admin-theme h2, .admin-theme h3, .admin-theme .font-display {
     letter-spacing: -0.01em;
@@ -233,32 +237,32 @@ nav button {
 
   .display-xl {
     font-family: var(--font-display), "Bebas Neue", Impact, sans-serif;
-    font-size: clamp(3rem, 7vw, 7rem);
-    line-height: 0.9;
+    font-size: clamp(2.2rem, 7vw, 6rem);
+    line-height: 0.94;
     letter-spacing: 0.01em;
-    font-weight: 400;
+    font-weight: 700;
   }
 
   .display-lg {
     font-family: var(--font-display), "Bebas Neue", Impact, sans-serif;
-    font-size: clamp(2.4rem, 5vw, 5rem);
-    line-height: 0.92;
+    font-size: clamp(1.9rem, 5vw, 4.2rem);
+    line-height: 0.96;
     letter-spacing: 0.01em;
-    font-weight: 400;
+    font-weight: 700;
   }
 
   .display-md {
     font-family: var(--font-display), "Bebas Neue", Impact, sans-serif;
-    font-size: clamp(1.9rem, 3.2vw, 3.2rem);
-    line-height: 0.95;
+    font-size: clamp(1.5rem, 3.2vw, 2.8rem);
+    line-height: 1;
     letter-spacing: 0.01em;
-    font-weight: 400;
+    font-weight: 700;
   }
 
   .display-sm {
     font-family: var(--font-display), "Bebas Neue", Impact, sans-serif;
-    font-size: clamp(1.5rem, 2.2vw, 2.2rem);
-    line-height: 0.98;
+    font-size: clamp(1.25rem, 2.2vw, 2rem);
+    line-height: 1;
     letter-spacing: 0.01em;
     font-weight: 400;
   }

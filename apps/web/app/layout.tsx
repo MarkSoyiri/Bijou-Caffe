@@ -1,5 +1,5 @@
-﻿import type { Metadata, Viewport } from "next";
-import { Bebas_Neue, Instrument_Serif, Sora, Manrope } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Montserrat } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 import { InitialLoader } from "@/components/ui/initial-loader";
@@ -7,31 +7,10 @@ import { PwaInstall } from "@/components/pwa/pwa-install";
 import { PwaLaunchSplash } from "@/components/pwa/pwa-launch-splash";
 import { StandaloneMode } from "@/components/pwa/standalone-mode";
 
-const display = Bebas_Neue({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const accent = Instrument_Serif({
-  weight: "400",
-  subsets: ["latin"],
-  variable: "--font-accent",
-  display: "swap",
-  style: ["normal", "italic"],
-});
-
-const body = Sora({
-  subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
-
-const manrope = Manrope({
+const montserrat = Montserrat({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-manrope",
+  variable: "--font-body",
   display: "swap",
 });
 
@@ -51,7 +30,7 @@ export const metadata: Metadata = {
     telephone: false,
   },
   description:
-    "BIJOU is a premium food brand in Kumasi, Ghana â€” serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",
+    "BIJOU is a premium food brand in Kumasi, Ghana - serving tacos, fried rice, jollof, burgers, chicken, local meals, pastries, snacks, and drinks. Order for delivery or pickup.",
   openGraph: {
     title: "BIJOU | Premium Food, Delivered",
     description:
@@ -67,7 +46,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${accent.variable} ${body.variable} ${manrope.variable}`}>
+    <html lang="en" className={montserrat.variable}>
       <head>
         <link rel="preload" as="image" href="/pwa-splash.jpg" fetchPriority="high" />
         <link rel="apple-touch-startup-image" href="/pwa-splash.jpg" />
@@ -84,4 +63,3 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
-

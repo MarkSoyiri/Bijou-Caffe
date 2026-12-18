@@ -11,7 +11,7 @@ export function MobileDock() {
   const count = useCartCount();
   const openCart = useUiStore((s) => s.openCart);
 
-  if (pathname.startsWith("/checkout") || pathname.startsWith("/menu/")) return null;
+  if (pathname.startsWith("/checkout") || pathname.startsWith("/menu/") || pathname === "/cart") return null;
 
   const items = [
     { href: "/menu", label: "Menu", icon: UtensilsCrossed, active: pathname.startsWith("/menu") },

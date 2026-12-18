@@ -59,9 +59,9 @@ const config: Config = {
         line: "rgba(8, 8, 8, 0.1)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "Bebas Neue", "Impact", "sans-serif"],
-        accent: ["var(--font-accent)", "Instrument Serif", "Georgia", "serif"],
-        body: ["var(--font-body)", "Sora", "system-ui", "sans-serif"],
+        display: ["var(--font-body)", "Montserrat", "sans-serif"],
+        accent: ["var(--font-body)", "Montserrat", "sans-serif"],
+        body: ["var(--font-body)", "Montserrat", "sans-serif"],
       },
       borderRadius: {
         "4xl": "2rem",

@@ -87,7 +87,7 @@ export function ProductCard({ product, large = false, className = "" }: ProductC
             {product.category && (
               <p className="text-[9px] font-semibold uppercase tracking-[0.22em] text-brand-black/55">{product.category.name}</p>
             )}
-            <h3 className={`mt-1 font-display leading-[0.95] tracking-[0.01em] text-brand-black ${large ? "text-[2rem] sm:text-[2.5rem]" : "text-[1.35rem] sm:text-[1.75rem]"}`}>
+            <h3 className={`mt-1 font-display leading-[0.95] tracking-[0.01em] text-brand-black ${large ? "text-[1.7rem] sm:text-[2.1rem]" : "text-[1.2rem] sm:text-[1.5rem]"}`}>
               <Link href={`/menu/${product.slug}`} className="transition-colors hover:text-accent">
                 {product.name}
               </Link>
