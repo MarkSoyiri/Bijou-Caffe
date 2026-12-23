@@ -141,15 +141,16 @@ function MenuProductRow({ product }: { product: Product }) {
   const hasOptions = product.customizationGroups.length > 0;
 
   return (
-    <article className="flex items-center gap-4 border-b border-black/[0.07] py-4 last:border-b-0 sm:hidden">
-      <Link href={`/menu/${product.slug}`} className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-[#F7F7F5]">
+    <article className="relative flex items-center gap-4 border-b border-black/[0.07] py-4 last:border-b-0 sm:hidden">
+      <Link href={`/menu/${product.slug}`} className="absolute inset-0 z-[1]" aria-label={`View ${product.name}`}></Link>
+      <div className="relative h-[92px] w-[92px] shrink-0 overflow-hidden rounded-xl bg-[#F7F7F5]">
         <Image src={image} alt={product.name} fill sizes="92px" className="object-cover" />
         {unavailable ? <span className="absolute inset-0 bg-white/55" /> : null}
-      </Link>
+      </div>
       <div className="min-w-0 flex-1">
-        <Link href={`/menu/${product.slug}`} className="block text-[15px] font-semibold leading-5 text-[#111111]">
+        <p className="block text-[15px] font-semibold leading-5 text-[#111111]">
           {product.name}
-        </Link>
+        </p>
         {product.description ? (
           <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-[#111111]/55">{product.description}</p>
         ) : null}
@@ -160,7 +161,7 @@ function MenuProductRow({ product }: { product: Product }) {
             onClick={() => addToCart(product)}
             disabled={unavailable}
             aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to cart`}
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
+            className="relative z-10 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus size={16} />
           </button>
@@ -177,21 +178,22 @@ function MenuProductCard({ product }: { product: Product }) {
   const hasOptions = product.customizationGroups.length > 0;
 
   return (
-    <article className="group hidden sm:block">
-      <Link href={`/menu/${product.slug}`} className="relative block aspect-[4/3.8] overflow-hidden rounded-2xl bg-[#F7F7F5]">
+    <article className="group relative hidden sm:block">
+      <Link href={`/menu/${product.slug}`} className="absolute inset-0 z-[1]" aria-label={`View ${product.name}`}></Link>
+      <div className="relative block aspect-[4/3.8] overflow-hidden rounded-2xl bg-[#F7F7F5]">
         <Image src={image} alt={product.name} fill sizes="(max-width: 1024px) 33vw, 25vw" className="object-cover transition duration-500 group-hover:scale-[1.02]" />
         {unavailable ? (
           <span className="absolute left-3 top-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#111111]/70">
             Unavailable
           </span>
         ) : null}
-      </Link>
+      </div>
       <div className="pt-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <Link href={`/menu/${product.slug}`} className="block text-[15px] font-semibold leading-5 text-[#111111] transition hover:text-[#5E9E45]">
+            <p className="block text-[15px] font-semibold leading-5 text-[#111111] transition group-hover:text-[#5E9E45]">
               {product.name}
-            </Link>
+            </p>
             {product.description ? (
               <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-[#111111]/55">{product.description}</p>
             ) : null}
@@ -201,7 +203,7 @@ function MenuProductCard({ product }: { product: Product }) {
             onClick={() => addToCart(product)}
             disabled={unavailable}
             aria-label={hasOptions ? `Select options for ${product.name}` : `Add ${product.name} to cart`}
-            className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
+            className="relative z-10 mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:border-[#7ACD5D] hover:text-[#5E9E45] disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Plus size={16} />
           </button>
@@ -300,7 +302,7 @@ export function MenuPageClient() {
 
   return (
     <div className="bg-white pb-[calc(88px+env(safe-area-inset-bottom,0px))]">
-      <div className="sticky top-[72px] z-30 border-b border-black/[0.06] bg-white/96 backdrop-blur supports-[backdrop-filter]:bg-white/[0.92] sm:top-20">
+      <div className="sticky top-[calc(6rem+env(safe-area-inset-top,0px))] z-30 border-b border-black/[0.06] bg-white/96 backdrop-blur supports-[backdrop-filter]:bg-white/[0.92] sm:top-[calc(7rem+env(safe-area-inset-top,0px))]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
@@ -423,7 +425,7 @@ export function MenuPageClient() {
             ) : (
               <div className="pt-2 sm:pt-4">
                 {grouped.map((group) => (
-                  <section key={group.id} id={`category-${group.slug}`} className="scroll-mt-36 pt-8 sm:pt-10">
+                  <section key={group.id} id={`category-${group.slug}`} className="scroll-mt-[calc(10.5rem+env(safe-area-inset-top,0px))] pt-8 sm:scroll-mt-[calc(12rem+env(safe-area-inset-top,0px))] sm:pt-10">
                     <div className="flex items-end justify-between gap-4">
                       <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-[#111111] sm:text-[28px]">{group.name}</h2>
                       <span className="text-[13px] text-[#111111]/40">{group.products.length}</span>

@@ -322,7 +322,7 @@ export function HomePage() {
           {!menuQuery.isLoading && !menuQuery.error && (
             <div className="-mx-4 mt-8 flex gap-4 overflow-x-auto px-4 pb-2 snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:-mx-0 sm:px-0 lg:gap-6">
               {visibleProducts.map((product) => (
-                <div key={product.id} className="min-w-[72vw] snap-start sm:min-w-[280px] lg:min-w-[300px] xl:min-w-[320px]">
+                <div key={product.id} className="w-[min(76vw,18.5rem)] min-w-[min(76vw,18.5rem)] shrink-0 snap-start sm:w-[280px] sm:min-w-0 lg:w-[300px] xl:w-[320px]">
                   <HomeProductCard product={product} />
                 </div>
               ))}

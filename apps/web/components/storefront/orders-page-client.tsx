@@ -187,7 +187,7 @@ export function OrdersPageClient() {
         <p className="mt-1.5 text-[13px] leading-6 text-espresso/60">Track and manage your orders.</p>
       </div>
 
-      <div className="sticky top-[calc(4.5rem+env(safe-area-inset-top,0px))] z-10 -mx-4 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 sm:top-[calc(5rem+env(safe-area-inset-top,0px))]">
+      <div className="sticky top-[calc(6rem+env(safe-area-inset-top,0px))] z-10 -mx-4 bg-white/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 sm:top-[calc(7rem+env(safe-area-inset-top,0px))]">
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {([
             { key: "all", label: "All", count: counts.all },

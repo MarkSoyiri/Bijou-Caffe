@@ -127,7 +127,7 @@ export function CartPageClient() {
           <h1 className="text-[2rem] font-semibold tracking-[-0.02em] text-[#080808] sm:text-[2.2rem]">My Cart</h1>
           {items.length > 0 && (
             <button type="button" onClick={() => { if (window.confirm("Clear all items from your cart?")) clear(); }} className="text-[14px] font-medium text-[#D93A2B]">
-              Clear All
+              Clear all
             </button>
           )}
         </div>
@@ -173,13 +173,13 @@ export function CartPageClient() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-row items-center gap-2 pt-1">
-                      <button type="button" onClick={() => updateQuantity(item.key, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#58B84A] text-white transition hover:bg-[#4aa83d]" aria-label="Decrease quantity">
-                        <Minus size={15} strokeWidth={2.4} />
-                      </button>
-                      <span className="min-w-[18px] text-center text-[15px] font-medium leading-none text-[#080808]" aria-live="polite">{item.quantity}</span>
+                    <div className="flex shrink-0 flex-col items-center gap-2 pt-1">
                       <button type="button" onClick={() => updateQuantity(item.key, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#58B84A] text-white transition hover:bg-[#4aa83d]" aria-label="Increase quantity">
                         <Plus size={15} strokeWidth={2.4} />
+                      </button>
+                      <span className="min-w-[18px] text-center text-[15px] font-medium leading-none text-[#080808]" aria-live="polite">{item.quantity}</span>
+                      <button type="button" onClick={() => updateQuantity(item.key, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#58B84A] bg-white text-[#58B84A] transition hover:bg-[#F3FAF0]" aria-label="Decrease quantity">
+                        <Minus size={15} strokeWidth={2.4} />
                       </button>
                     </div>
                   </article>
@@ -197,7 +197,7 @@ export function CartPageClient() {
       {/* Fixed bottom summary */}
       {items.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-40 rounded-t-[24px] border-t border-black/[0.08] bg-white">
-          <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom)+14px)] pt-4 sm:px-6">
+          <div className="mx-auto w-full max-w-3xl px-4 pb-[calc(env(safe-area-inset-bottom,0px)+14px)] pt-4 sm:px-6">
             <div className="space-y-2 text-[15px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#080808]/80">SubTotal</span>
@@ -225,7 +225,7 @@ export function CartPageClient() {
       {sheetOpen && (
         <div className="fixed inset-0 z-[80]">
           <button type="button" aria-label="Close" className="absolute inset-0 bg-black/35" onClick={() => setSheetOpen(false)} />
-          <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-2xl rounded-t-[24px] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 shadow-[0_-20px_60px_rgba(0,0,0,0.16)] sm:px-6">
+          <div className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-2xl rounded-t-[24px] bg-white px-5 pb-[calc(env(safe-area-inset-bottom,0px)+16px)] pt-4 shadow-[0_-20px_60px_rgba(0,0,0,0.16)] sm:px-6">
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-black/10" />
             <div className="flex items-start justify-between gap-4">
               <div>

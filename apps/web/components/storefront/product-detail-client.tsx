@@ -94,7 +94,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
 
   if (isLoading) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-[calc(env(safe-area-inset-top,0px)+2rem)] sm:px-6">
         <LoadingState message="Loading..." />
       </div>
     );
@@ -102,7 +102,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
 
   if (error || !product) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-16 sm:px-6">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-[calc(env(safe-area-inset-top,0px)+2rem)] sm:px-6">
         <ErrorState message="This item could not be found, or it is no longer on the menu." onRetry={() => refetch()} />
       </div>
     );
@@ -111,19 +111,11 @@ export function ProductDetailClient({ slug }: { slug: string }) {
   const image = productImage(product);
 
   return (
-    <div className="min-h-screen bg-white text-[#111111]">
-      <div className="mx-auto w-full max-w-6xl px-4 pb-[calc(132px+env(safe-area-inset-bottom,0px))] pt-4 sm:px-6 sm:pb-[calc(120px+env(safe-area-inset-bottom,0px))] sm:pt-6 lg:px-8">
+    <div className="min-h-screen overflow-x-clip bg-white text-[#111111]">
+      <div className="mx-auto w-full max-w-6xl pb-[calc(132px+env(safe-area-inset-bottom,0px))] sm:pb-[calc(120px+env(safe-area-inset-bottom,0px))]">
         <div className="mx-auto w-full max-w-3xl">
-          <Link
-            href="/menu"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-[#111111] transition hover:bg-black/[0.03]"
-            aria-label="Back to menu"
-          >
-            <ArrowLeft size={18} />
-          </Link>
-
-          <div className="mt-4">
-            <div className="relative aspect-[4/2.8] overflow-hidden rounded-3xl bg-[#F7F7F5] sm:aspect-[16/9]">
+          <div className="px-0 pt-[env(safe-area-inset-top,0px)] sm:px-6 sm:pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] lg:px-8">
+            <div className="relative aspect-[4/3.1] overflow-hidden bg-[#F7F7F5] sm:aspect-[16/9] sm:rounded-3xl">
               <Image
                 src={image}
                 alt={product.name}
@@ -132,34 +124,42 @@ export function ProductDetailClient({ slug }: { slug: string }) {
                 sizes="(max-width: 768px) 100vw, 768px"
                 className="object-cover"
               />
-              {unavailable && (
-                <div className="absolute left-4 top-4">
+              <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-start justify-between p-3 sm:p-4">
+                <Link
+                  href="/menu"
+                  className="pointer-events-auto inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/92 text-[#111111] shadow-[0_4px_14px_rgba(0,0,0,0.10)] ring-1 ring-black/[0.06] backdrop-blur transition hover:bg-white"
+                  aria-label="Back to menu"
+                >
+                  <ArrowLeft size={18} />
+                </Link>
+                {unavailable && (
                   <span className="inline-flex rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-medium text-[#111111] shadow-sm ring-1 ring-black/5">
                     Currently unavailable
                   </span>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 sm:mt-8">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111]/45">
-              {product.category?.name || "Bijou Menu"}
-            </p>
-            <h1 className="mt-3 text-[2rem] font-semibold leading-[1.05] tracking-[-0.03em] text-[#111111] sm:text-[2.6rem]">
-              {product.name}
-            </h1>
-            {product.description && (
-              <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#111111]/68 sm:text-[16px]">
-                {product.description}
+          <div className="px-4 sm:px-6 lg:px-8">
+            <div className="mt-6 sm:mt-8">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#111111]/45">
+                {product.category?.name || "Bijou Menu"}
               </p>
-            )}
-            {product.preparationNotes && (
-              <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[#111111]/50">
-                {product.preparationNotes}
-              </p>
-            )}
-          </div>
+              <h1 className="mt-3 text-[2rem] font-semibold leading-[1.05] tracking-[-0.03em] text-[#111111] sm:text-[2.6rem]">
+                {product.name}
+              </h1>
+              {product.description && (
+                <p className="mt-3 max-w-2xl text-[15px] leading-7 text-[#111111]/68 sm:text-[16px]">
+                  {product.description}
+                </p>
+              )}
+              {product.preparationNotes && (
+                <p className="mt-3 max-w-2xl text-[13px] leading-6 text-[#111111]/50">
+                  {product.preparationNotes}
+                </p>
+              )}
+            </div>
 
           {product.customizationGroups.length > 0 && (
             <div className="mt-8 space-y-8 sm:mt-10">
@@ -242,6 +242,7 @@ export function ProductDetailClient({ slug }: { slug: string }) {
               })}
             </div>
           )}
+          </div>
         </div>
       </div>
 
