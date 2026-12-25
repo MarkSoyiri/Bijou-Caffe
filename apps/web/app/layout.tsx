@@ -4,7 +4,6 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { InitialLoader } from "@/components/ui/initial-loader";
 import { PwaInstall } from "@/components/pwa/pwa-install";
-import { PwaLaunchSplash } from "@/components/pwa/pwa-launch-splash";
 import { StandaloneMode } from "@/components/pwa/standalone-mode";
 
 const montserrat = Montserrat({
@@ -50,12 +49,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={montserrat.variable}>
-      <head>
-        <link rel="preload" as="image" href="/pwa-splash.jpg" fetchPriority="high" />
-        <link rel="apple-touch-startup-image" href="/pwa-splash.jpg" />
-      </head>
       <body>
-        <PwaLaunchSplash />
         <StandaloneMode />
         <InitialLoader />
         <Providers>
